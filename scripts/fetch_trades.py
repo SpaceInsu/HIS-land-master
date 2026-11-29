@@ -139,7 +139,10 @@ def main():
     print(f"[키 점검] 길이 {len(raw)} / 앞뒤 공백 {'있음' if raw != raw.strip() else '없음'} / %포함 {'예' if '%' in raw else '아니오'}"
           f" / 끝이 == {'예' if KEY.endswith('==') else '아니오'} / 허용 외 문자 {'있음' if _re.search(r'[^A-Za-z0-9+/=%]', raw.strip()) else '없음'}")
     if not probe():
-        print("국토부 쪽이 지금 응답하지 않아 이번엔 건너뜁니다. 기존 문제집 그대로 유지 (다음 예약 시간에 다시 시도)")
+        print("국토부 API가 지금 응답하지 않아 예비 길(실거래가 공개시스템 CSV)로 받아 봅니다")
+        from fetch_molit_csv import run as molit
+        if not molit():
+            print("예비 길도 실패 → 기존 문제집 그대로 유지 (다음 예약 시간에 다시 시도)")
         return
     yms = months_back(MONTHS)
     out, seen_regions, fails = [], 0, 0

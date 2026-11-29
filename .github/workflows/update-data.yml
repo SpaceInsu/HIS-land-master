@@ -3,7 +3,11 @@ name: 실거래가 문제집 갱신
 on:
   schedule:
     - cron: "0 18,0,6,12 * * *"   # 하루 4번 (한국시간 3·9·15·21시) — 국토부가 멈춰 있으면 건너뛰고 다음에 재시도
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      molit_force:
+        description: "예비 길(공개시스템 CSV)을 오늘 이미 갱신했어도 다시 받기 (1)"
+        default: "0"
 
 permissions:
   contents: write
@@ -19,6 +23,7 @@ jobs:
       - name: 국토부 실거래가 받기
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          MOLIT_FORCE: ${{ github.event.inputs.molit_force || '0' }}
         run: python scripts/fetch_trades.py
       - name: 바뀐 내용 저장
         run: |
