@@ -11,6 +11,15 @@ BASE = "https://rt.molit.go.kr"
 SIDOS = [("11000", "서울특별시"), ("28000", "인천광역시"), ("41000", "경기도")]
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 
+def _download(form, data, name):
+    jar = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    op.addheaders = [("User-Agent", UA), ("Referer", f"{BASE}/pt/xls/xls.do?mobileAt=")]
+    op.open(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60).read()
+    chk = op.open(f"{BASE}/pt/xls/ptXlsDownDataCheck.do", data, timeout=60).read()
+    print(f"[예비 길] {name} 자료 확인: {chk[:120].decode('utf-8', 'replace')}")
+    return op.open(f"{BASE}/pt/xls/ptXlsCSVDown.do", data, timeout=300).read()
+
 def run(force=False):
     force = force or os.environ.get("MOLIT_FORCE") == "1"
     try:
@@ -18,10 +27,6 @@ def run(force=False):
             print("[예비 길] 오늘 이미 갱신돼서 건너뜀"); return True
     except Exception:
         pass
-    jar = http.cookiejar.CookieJar()
-    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    op.addheaders = [("User-Agent", UA), ("Referer", f"{BASE}/pt/xls/xls.do?mobileAt=")]
-    op.open(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60).read()
     to = datetime.date.today()
     frm = (to.replace(day=1) - datetime.timedelta(days=62)).replace(day=1)  # 이번 달 포함 3개월
     ok = 0
@@ -32,19 +37,23 @@ def run(force=False):
                 "srhSidoCd": code, "srhSggCd": "", "srhEmdCd": "", "srhRoadNm": "", "srhLoadCd": "", "srhHsmpCd": "",
                 "srhArea": "", "srhFromAmount": "", "srhToAmount": "", "srhLrArea": ""}
         data = urllib.parse.urlencode(form).encode()
-        try:
-            chk = op.open(f"{BASE}/pt/xls/ptXlsDownDataCheck.do", data, timeout=60).read()
-            print(f"[예비 길] {name} 자료 확인: {chk[:120].decode('utf-8', 'replace')}")
-            body = op.open(f"{BASE}/pt/xls/ptXlsCSVDown.do", data, timeout=300).read()
-        except Exception as e:
-            print(f"[예비 길] {name} 실패: {type(e).__name__} {str(e)[:200]}"); continue
+        body = None
+        for attempt in range(3):  # 한 번 받으면 서버가 연결을 끊는 일이 있어 매번 새 접속으로 다시 시도
+            try:
+                body = _download(form, data, name)
+                break
+            except Exception as e:
+                print(f"[예비 길] {name} {attempt + 1}번째 실패: {type(e).__name__} {str(e)[:150]}")
+                time.sleep(20 * (attempt + 1))
+        if body is None:
+            continue
         if b'"NO"' not in body[:6000]:
             print(f"[예비 길] {name}: CSV가 아닌 응답 {len(body)}바이트: {body[:200]!r}"); continue
         path = f"/tmp/molit_{code}.csv"
         open(path, "wb").write(body)
         print(f"[예비 길] {name}: {len(body)//1024}KB 받음")
         import_csv(path, 3); ok += 1
-        time.sleep(5)
+        time.sleep(15)
     return ok > 0
 
 if __name__ == "__main__":
