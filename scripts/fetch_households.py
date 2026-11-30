@@ -9,14 +9,22 @@
 필요: DATA_GO_KR_KEY (실거래가와 같은 키). 두 API를 공공데이터포털에서 '활용 신청'해 둬야 합니다.
 신청이 안 돼 있으면 시험 호출에서 알려 주고 조용히 끝납니다(다른 작업은 영향 없음).
 """
-import difflib, json, os, re, sys, time, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+import difflib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+JSON_TYPE = True
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_trades import REGIONS, KEY, UA  # 같은 시군구 목록·키 사용
 import build_study
 
-LIST_URL = "https://apis.data.go.kr/1613000/AptListService3/getSigunguAptList3"
+LIST_URLS = [  # 승인·주소 형식이 맞는 것을 차례로 시도
+    "https://apis.data.go.kr/1613000/AptListService3/getSigunguAptList3",
+    "https://apis.data.go.kr/1613000/AptListService2/getSigunguAptList2",
+    "http://apis.data.go.kr/1611000/AptListService/getSigunguAptList",
+]
+LIST_URL = LIST_URLS[0]
 BASIS_URLS = [  # 승인된 버전을 찾을 때까지 차례로 시도
+    "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5",
     "https://apis.data.go.kr/1613000/AptBasisInfoServiceV4/getAphusBassInfoV4",
     "https://apis.data.go.kr/1613000/AptBasisInfoServiceV3/getAphusBassInfoV3",
 ]
@@ -24,13 +32,16 @@ MAX_BASIS = int(os.environ.get("HH_MAX_CALLS", "3000"))  # 한 번 돌 때 기�
 PATH = "data/households.json"
 
 def get(url, **params):
-    q = urllib.parse.urlencode({"serviceKey": KEY, "_type": "json", **params})
+    q = urllib.parse.urlencode({"serviceKey": KEY, **({"_type": "json"} if JSON_TYPE else {}), **params})
     req = urllib.request.Request(f"{url}?{q}", headers={**UA, "Accept": "application/json"})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=40) as r:
                 body = r.read()
             break
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            raise RuntimeError(f"HTTP {e.code}: " + body[:250].decode("utf-8", "replace").replace(KEY, "***").replace("\n", " "))
         except Exception as e:
             if attempt == 2:
                 raise
@@ -39,6 +50,18 @@ def get(url, **params):
     try:
         return json.loads(text)
     except ValueError:
+        pass
+    try:  # XML 응답도 같은 모양으로 바꿔 줌
+        root = ET.fromstring(body)
+        code = root.findtext(".//resultCode")
+        if code and code not in ("00", "000"):
+            raise RuntimeError(f"결과코드 {code} {root.findtext('.//resultMsg')}")
+        if root.find(".//returnReasonCode") is None and root.find(".//body") is not None:
+            items = [{c.tag: c.text for c in it} for it in root.iter("item")]
+            return {"response": {"body": {"items": items, "totalCount": root.findtext(".//totalCount") or len(items)}}}
+    except ET.ParseError:
+        pass
+    if True:
         # 승인 안 됨 등은 XML로 옴
         reason = re.search(r"<returnAuthMsg>(.*?)</returnAuthMsg>|<resultMsg>(.*?)</resultMsg>", text)
         raise RuntimeError((reason.group(1) or reason.group(2)) if reason else text[:200].replace(KEY, "***"))
@@ -67,13 +90,31 @@ def main():
         cache = {"by_code": {}, "match": {}}
     by_code, match = cache.setdefault("by_code", {}), cache.setdefault("match", {})
 
-    # 시험 호출 (강남구 목록 1쪽)
-    try:
-        items, total, _ = items_of(get(LIST_URL, sigunguCode="11680", numOfRows=5, pageNo=1))
-        print(f"[세대수] 단지 목록 API 정상: 강남구 {total}단지")
-    except Exception as e:
-        print(f"[세대수] 단지 목록 API를 쓸 수 없음 → 건너뜀 ({str(e)[:150]})")
+    # 시험 호출 (강남구 목록 1쪽): 주소 후보 × JSON/XML 을 차례로
+    global LIST_URL, JSON_TYPE
+    items = None
+    for u in LIST_URLS:
+        for jt in (True, False):
+            JSON_TYPE = jt
+            try:
+                items, total, _ = items_of(get(u, sigunguCode="11680", numOfRows=5, pageNo=1))
+                if not items: raise RuntimeError("빈 응답")
+                LIST_URL = u
+                print(f"[세대수] 단지 목록 API 정상: {u.split('/')[4]} ({'JSON' if jt else 'XML'}) 강남구 {total}단지")
+                break
+            except Exception as e:
+                print(f"[세대수] {u.split('/')[4]} {'JSON' if jt else 'XML'} 안 됨: {str(e)[:220]}")
+                items = None
+        if items: break
+    if not items:
         print("         공공데이터포털에서 '국토교통부_공동주택 단지 목록제공 서비스' 활용 신청이 필요할 수 있어요.")
+        for u in BASIS_URLS:  # 진단용: 기본 정보 API는 되는지
+            for jt in (True, False):
+                JSON_TYPE = jt
+                try:
+                    _, _, body = items_of(get(u, kaptCode="A10027875")); print(f"[세대수] (진단) {u.split('/')[4]} {'JSON' if jt else 'XML'} 응답 있음: {str(body)[:150]}")
+                except Exception as e:
+                    print(f"[세대수] (진단) {u.split('/')[4]} {'JSON' if jt else 'XML'} 안 됨: {str(e)[:200]}")
         return
     basis_url = None
     for u in BASIS_URLS:
