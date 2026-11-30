@@ -65,3 +65,14 @@
   if (text) new MutationObserver(paint).observe(text, { childList: true, characterData: true, subtree: true });
   paint();
 })();
+
+// 로고를 누르면 처음 화면으로 (게임 중이면 한 번 묻기)
+(() => {
+  const home = document.querySelector('header a.home');
+  if (!home) return;
+  home.addEventListener('click', e => {
+    const on = document.querySelector('.screen.on');
+    const playing = on && (on.id === 's-round' || on.id === 's-result');
+    if (playing && !confirm('지금 게임을 그만두고 처음 화면으로 갈까요?')) e.preventDefault();
+  });
+})();
