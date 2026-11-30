@@ -8,6 +8,9 @@
 import json, os, random, sys, datetime, urllib.parse, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_study  # 공부하기 지도용 자료 (최근 STUDY_MONTHS개월 전체 거래)
+
 KEY = urllib.parse.unquote(os.environ.get("DATA_GO_KR_KEY", "").strip())  # Encoding 키를 넣어도 동작하게
 MONTHS = int(os.environ.get("MONTHS", "3"))
 PER_REGION = int(os.environ.get("PER_REGION", "12"))
@@ -144,8 +147,10 @@ def main():
         if not molit():
             print("예비 길도 실패 → 기존 문제집 그대로 유지 (다음 예약 시간에 다시 시도)")
         return
-    yms = months_back(MONTHS)
+    all_yms = months_back(max(MONTHS, build_study.STUDY_MONTHS))
+    yms = all_yms[:MONTHS]          # 게임 문제는 최근 MONTHS개월만
     out, seen_regions, fails = [], 0, 0
+    study, study_fail = {}, set()   # 공부하기: 시도별 전체 거래 / 한 번이라도 못 받은 시도
     prev = {}
     try:
         for it in json.load(open("data/questions.json", encoding="utf-8")).get("items", []):
@@ -154,11 +159,11 @@ def main():
         pass
     for lawd, sido, sgg in REGIONS:
         best = {}
-        for ym in yms:
+        for ym in all_yms:
             try:
                 items = fetch(lawd, ym)
             except Exception as e:
-                print("건너뜀:", e); fails += 1
+                print("건너뜀:", e); fails += 1; study_fail.add(sido)
                 if fails >= 6 and not out and not best:
                     sys.exit("처음부터 계속 실패해서 멈춥니다. 위 오류 내용을 확인하세요.")
                 continue
@@ -171,7 +176,7 @@ def main():
                     area = float(t(it, "excluUseAr", "전용면적"))
                 except ValueError:
                     continue
-                if not (10000 <= price <= 500000) or not name:
+                if not name:
                     continue
                 y, m, d = t(it, "dealYear", "년"), t(it, "dealMonth", "월"), t(it, "dealDay", "일")
                 date = f"{y}-{int(m):02d}-{int(d or 1):02d}" if y and m else ""
@@ -181,6 +186,9 @@ def main():
                        "region": f"{sido} {sgg} {dong}".strip(), "area": round(area, 2), "floor": int(t(it, "floor", "층") or 0) or None,
                        "built": int(t(it, "buildYear", "건축년도") or 0) or None, "ym": date[:7], "date": date, "price": price,
                        "address": f"{sido} {sgg} {dong} {t(it, 'jibun', '지번')}".strip()}
+                study.setdefault(sido, []).append(rec)
+                if ym not in yms or not (10000 <= price <= 500000):
+                    continue
                 if key not in best or rec["date"] > best[key]["date"]:
                     best[key] = rec
         recs = list(best.values())
@@ -207,6 +215,12 @@ def main():
     os.makedirs("data", exist_ok=True)
     with open("data/questions.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    # 공부하기 지도: 빠짐없이 받은 시도만 새로 씀 (일부 실패하면 기존 파일 유지)
+    for sido, recs in study.items():
+        if sido in study_fail:
+            print(f"[공부하기] {sido}: 일부 지역을 못 받아서 이번엔 기존 파일 유지")
+        else:
+            build_study.write(sido, recs, all_yms)
     print(f"저장: data/questions.json ({len(out)}문제, {seen_regions}개 시군구)")
 
 if __name__ == "__main__":

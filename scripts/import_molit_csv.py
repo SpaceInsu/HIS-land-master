@@ -5,7 +5,10 @@ API(공공데이터포털)가 멈췄을 때 쓰는 예비 길입니다.
 - 파일에 들어 있는 시도(예: 경기)의 문제만 새것으로 바꾸고, 다른 시도 문제는 그대로 둡니다.
 - 해제(취소)된 거래 제외, 1억~50억만, 단지·면적별 가장 최근 거래, 시군구당 단지 12곳.
 """
-import csv, json, random, sys, datetime
+import csv, json, os, random, sys, datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_study
 
 SIDO = {"서울특별시": "서울", "경기도": "경기", "인천광역시": "인천"}
 PER_REGION = 12
@@ -17,10 +20,12 @@ def main(path, months=3):
     i = next(k for k, x in enumerate(rows) if x and x[0] == "NO")
     col = {n: j for j, n in enumerate(rows[i])}
     data = rows[i + 1:]
-    yms = sorted({x[col["계약년월"]] for x in data if len(x) > 10}, reverse=True)[:months]
-    best, sidos = {}, set()
+    all_yms = sorted({x[col["계약년월"]] for x in data if len(x) > 10}, reverse=True)
+    yms = all_yms[:months]
+    study_yms = all_yms[:max(months, build_study.STUDY_MONTHS)]
+    best, sidos, study = {}, set(), {}
     for x in data:
-        if len(x) < len(col) or x[col["계약년월"]] not in yms:
+        if len(x) < len(col) or x[col["계약년월"]] not in study_yms:
             continue
         if x[col["해제사유발생일"]].strip() not in ("", "-"):
             continue
@@ -39,7 +44,7 @@ def main(path, months=3):
         except ValueError:
             continue
         name = x[col["단지명"]].strip()
-        if not (10000 <= price <= 500000) or not name:
+        if not name:
             continue
         ym, day = x[col["계약년월"]], x[col["계약일"]].strip()
         date = f"{ym[:4]}-{ym[4:]}-{int(day or 1):02d}"
@@ -52,6 +57,11 @@ def main(path, months=3):
             built = int(x[col["건축년도"]]) or None
         except ValueError:
             built = None
+        # 공부하기 지도: 가격과 상관없이 모든 거래
+        study.setdefault(sido, []).append({"name": name, "sgg": sgg, "dong": dong, "jibun": jibun, "built": built,
+                                           "area": area, "price": price, "date": date, "floor": floor})
+        if ym not in yms or not (10000 <= price <= 500000):
+            continue
         sidos.add(sido)
         rec = {"name": name, "sido": sido, "sgg": sgg, "dong": dong, "jibun": jibun,
                "region": f"{sido} {sgg} {dong}".strip(), "area": round(area, 2), "floor": floor,
@@ -83,6 +93,8 @@ def main(path, months=3):
            "months": sorted(set(old.get("months", [])) | set(yms), reverse=True)[:6],
            "regions": len({(it["sido"], it["sgg"]) for it in items}), "items": items}
     json.dump(out, open("data/questions.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    for sido, recs in study.items():
+        build_study.write(sido, recs, study_yms)
     print(f"저장: {', '.join(sorted(sidos))} {len(new)}문제 새로 넣음 (다른 지역 {len(keep)}문제 유지) → 총 {len(items)}문제")
 
 if __name__ == "__main__":
