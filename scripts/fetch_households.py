@@ -17,14 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_trades import REGIONS, KEY, UA  # 같은 시군구 목록·키 사용
 import build_study
 
-LIST_URLS = [  # 승인·주소 형식이 맞는 것을 차례로 시도
-    "https://apis.data.go.kr/1613000/AptListService3/getSigunguAptList3",
-    "https://apis.data.go.kr/1613000/AptListServiceV4/getSigunguAptListV4",
+LIST_URLS = [  # 2026-11 시험: 지금 살아 있는 건 V4 (키 '활용 신청' 필요). 나머지는 폐기됨
     "https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4",
-    "https://apis.data.go.kr/1613000/AptListServiceV3/getSigunguAptListV3",
-    "https://apis.data.go.kr/1613000/AptListService3/getTotalAptList3",
-    "https://apis.data.go.kr/1613000/AptListService2/getSigunguAptList2",
-    "http://apis.data.go.kr/1611000/AptListService/getSigunguAptList",
 ]
 LIST_URL = LIST_URLS[0]
 BASIS_URLS = [  # 승인된 버전을 찾을 때까지 차례로 시도
@@ -112,7 +106,7 @@ def main():
     if not items:
         print("         공공데이터포털에서 '국토교통부_공동주택 단지 목록제공 서비스' 활용 신청이 필요할 수 있어요.")
         for u in BASIS_URLS:  # 진단용: 기본 정보 API는 되는지
-            for jt in (True, False):
+            for jt in (True,):
                 JSON_TYPE = jt
                 try:
                     _, _, body = items_of(get(u, kaptCode="A10027875")); print(f"[세대수] (진단) {u.split('/')[4]} {'JSON' if jt else 'XML'} 응답 있음: {str(body)[:150]}")
