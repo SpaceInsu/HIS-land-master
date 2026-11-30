@@ -424,6 +424,8 @@ function finish() {
   $('f-table').innerHTML = '<tr><th>#</th><th>지역</th><th class="num">실제</th><th class="num">내 답</th><th class="num">점수</th></tr>' +
     state.log.map((r, k) => `<tr><td>${k + 1}</td><td>${r.q.region}</td><td class="num">${won(r.q.price)}</td><td class="num">${won(r.g)}</td><td class="num">${r.score.toLocaleString()}</td></tr>`).join('');
   show('s-final');
+  // 점수판(scoreboard.js)에 한 판 끝났다고 알림
+  window.dispatchEvent(new CustomEvent('game:finish', { detail: { total: state.total, rounds: state.log.map(r => r.score), regions: (typeof REGIONS !== 'undefined' ? REGIONS : []).join('·') } }));
 }
 $('btn-start').addEventListener('click', start);
 $('btn-again').addEventListener('click', start);
@@ -432,5 +434,6 @@ loadKakao();
 </script>
 <script src="feedback.js?v=20261130b" defer></script>
 <script src="ui.js?v=20261130b" defer></script>
+<script src="scoreboard.js?v=20261130a" defer></script>
 </body>
 </html>
