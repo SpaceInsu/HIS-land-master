@@ -439,3 +439,52 @@ main { padding-top: 10px; }
 }
 .note small { display: block; margin-top: 4px; font-size: 12px; }
 #s-start .card > p.rounds-note { margin: 6px 0 18px; }
+
+/* ---------- 2026-11-30 닉네임·순위표 (scoreboard.js가 만드는 요소) ---------- */
+/* 닉네임: 전단 아래 '성함' 칸처럼 */
+.nick { max-width: 320px; margin: 0 auto 18px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.nick label { font-size: 14px; color: var(--muted); text-align: center; }
+.nick input {
+  height: var(--ctl-h); padding: 0 12px; font: inherit; font-size: 17px; font-weight: 600; text-align: center;
+  background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 3px;
+}
+.nick input::placeholder { font-weight: 400; font-size: 14px; color: #9c9482; }
+.nick input:focus { outline: 3px solid var(--mark); outline-offset: 0; }
+/* 순위표 보기: 시작 버튼 아래 보조 버튼 */
+#s-start .board-open {
+  display: flex; margin: 14px auto 0; min-height: 40px; padding: 0 18px; font-size: 15px;
+  background: var(--card); color: var(--ink); box-shadow: 3px 3px 0 var(--ink);
+}
+#s-start .board-open:hover { background: var(--mark); }
+
+/* 순위표 창 */
+.board-box { width: min(760px, 100%); height: auto; max-height: 90vh; }
+.board-body { padding: 16px 18px 18px; overflow-y: auto; }
+.board-msg { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-align: center; }
+.board-me { margin: 0 auto 14px; width: fit-content; padding: 4px 12px; font-size: 15px; background: var(--mark); border: 1.5px solid var(--ink); border-radius: 2px; }
+.board-me b:last-child { color: var(--stamp); }
+.board-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.board-cols section { min-width: 0; }
+.board-cols h3 {
+  margin: 0; padding: 6px 10px; font-size: 14px; font-weight: 700; letter-spacing: .02em;
+  background: var(--ink); color: var(--paper);
+}
+.board-cols .board-msg { margin: 12px 0; }
+.board-table { margin: 0; font-size: 14px; border-top: 0; }
+.board-table th, .board-table td { padding: 7px 8px; }
+.board-table th { font-size: 12px; background: var(--paper); }
+.board-table td:first-child, .board-table th:first-child { width: 3.4em; white-space: nowrap; text-align: center; font-weight: 700; }
+.board-table tr:nth-child(2) td:first-child { color: var(--stamp); }
+.board-table td:nth-child(2) { overflow-wrap: anywhere; }
+.board-table tr.me td { background: var(--mark); font-weight: 700; }
+.board-sum { margin: 14px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* 최종 화면 아래 순위 */
+.f-board { margin: 22px 0 6px; padding-top: 16px; border-top: 2px dashed var(--ink); text-align: left; }
+.f-board::before { content: "순위표"; display: block; margin-bottom: 10px; text-align: center; font-weight: 700; font-size: 18px; }
+#f-table td:first-child, #f-table th:first-child { white-space: nowrap; }
+
+@media (max-width: 800px) {
+  .board-cols { grid-template-columns: 1fr; gap: 14px; }
+  .board-body { padding: 12px; }
+}
