@@ -67,7 +67,7 @@ function saveScore(d) {
   if (rounds.length && rounds.reduce((a, b) => a + b, 0) !== score) return out({ ok: false, error: 'sum' });
   if (!tooFast('sc_', d, 20)) return out({ ok: false, error: 'too-fast' });
   const sh = SpreadsheetApp.getActive().getSheetByName(SCORE_SHEET) || (setup(), SpreadsheetApp.getActive().getSheetByName(SCORE_SHEET));
-  sh.appendRow([new Date(), name, score, rounds.length, clean(d.regions, 20), rounds.join(','), clean(d.device, 20)]);
+  sh.appendRow([new Date(), name, score, rounds.length, clean(d.regions, 20), rounds.join(' / '), clean(d.device, 20)]);
   return out({ ok: true });
 }
 

@@ -5,7 +5,7 @@
 (() => {
   // 의견 시트 연결 주소 (구글 Apps Script 웹 앱 …/exec). 비어 있으면 이 브라우저에만 임시 보관합니다.
   // 시트 쪽 코드는 tools/feedback-apps-script.gs
-  const ENDPOINT = '';
+  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw9SrdIomW-XZ8PYfUMJuw_qm8GhTlqnfX4DkIUs2NY0L3LavYMXzvqn-Ub1sRBTvnyTg/exec';
   const ready = () => !!ENDPOINT;
 
   // 지금 보고 있는 화면과 문제를 읽어 옴
