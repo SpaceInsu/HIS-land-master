@@ -1,0 +1,118 @@
+name: 사이트 배포 + PR 미리보기
+
+# 본편(main)은 gh-pages 브랜치 맨 위에, PR은 gh-pages/pr-preview/pr-번호/ 에 올립니다.
+#   본편:    https://spaceinsu.github.io/HIS-land-master/
+#   미리보기: https://spaceinsu.github.io/HIS-land-master/pr-preview/pr-번호/
+# 같은 도메인이라 카카오 지도 키를 따로 등록할 필요가 없습니다.
+# (GitHub 설정 > Pages > Branch 를 gh-pages / (root) 로 한 번 바꿔야 적용됩니다.)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  workflow_run:
+    # 실거래가 자동 갱신 봇이 main에 올린 변경도 본편에 반영 (봇 푸시는 push 이벤트를 만들지 않음)
+    workflows: ["실거래가 문제집 갱신"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "미리보기를 만들 PR 번호 (비우면 본편 main 배포)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: 본편 배포
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.pr == '')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 올릴 파일 모으기
+        run: |
+          mkdir -p ../_site
+          rsync -a --exclude .git --exclude .github --exclude .claude --exclude '__pycache__' ./ ../_site/
+          touch ../_site/.nojekyll
+          mv ../_site ./_site
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: _site
+          clean: true
+          clean-exclude: pr-preview/
+          commit-message: "본편 배포: ${{ github.sha }}"
+
+  preview:
+    name: PR 미리보기 올리기
+    if: >-
+      (github.event_name == 'pull_request' && github.event.action != 'closed' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.pr != '')
+    runs-on: ubuntu-latest
+    env:
+      PR: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', github.event.inputs.pr) }}
+      - name: 올릴 파일 모으기
+        run: |
+          mkdir -p ../_site
+          rsync -a --exclude .git --exclude .github --exclude .claude --exclude '__pycache__' ./ ../_site/
+          mv ../_site ./_site
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: _site
+          target-folder: pr-preview/pr-${{ env.PR }}
+          clean: true
+          commit-message: "PR #${{ env.PR }} 미리보기"
+      - name: PR에 미리보기 주소 남기기
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = Number(process.env.PR);
+            const url = `https://${context.repo.owner.toLowerCase()}.github.io/${context.repo.repo}/pr-preview/pr-${pr}/`;
+            const marker = '<!-- pr-preview -->';
+            const now = new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+            const body = `${marker}\n🔎 **미리보기**: ${url}\n\n` +
+              `합치기 전 화면을 여기서 볼 수 있어요. 새 커밋이 올라오면 자동으로 바뀝니다 (1~2분 걸림).\n` +
+              `<sub>마지막 갱신: ${now} (한국시간)</sub>`;
+            const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: pr, per_page: 100 });
+            const old = comments.find(c => c.body && c.body.includes(marker));
+            if (old) await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: pr, body });
+
+  cleanup:
+    name: 닫힌 PR 미리보기 지우기
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: gh-pages에서 pr 폴더 삭제
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" site || exit 0
+          cd site
+          [ -d "pr-preview/pr-$PR" ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git rm -rq "pr-preview/pr-$PR"
+          git commit -m "PR #$PR 미리보기 정리"
+          git push
