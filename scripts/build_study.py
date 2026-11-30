@@ -15,6 +15,29 @@ import datetime, json, os
 STUDY_MONTHS = int(os.environ.get("STUDY_MONTHS", "6"))
 OUT = "data/study"
 
+def households():
+    """data/households.json (fetch_households.py가 채움) → {"시도|시군구|동|단지명": {"h": 세대수, "dong": 동수}}"""
+    try:
+        cache = json.load(open("data/households.json", encoding="utf-8"))
+    except Exception:
+        return {}
+    by_code = cache.get("by_code", {})
+    return {k: by_code[v] for k, v in cache.get("match", {}).items() if v and by_code.get(v, {}).get("h")}
+
+def apply_questions():
+    """게임 문제집(questions.json)에 세대수 붙이기"""
+    hh = households()
+    try:
+        q = json.load(open("data/questions.json", encoding="utf-8"))
+    except Exception:
+        return
+    for it in q.get("items", []):
+        info = hh.get(f"{it.get('sido')}|{it.get('sgg')}|{it.get('dong')}|{it.get('name')}")
+        if info:
+            it["households"] = info["h"]
+    with open("data/questions.json", "w", encoding="utf-8") as f:
+        json.dump(q, f, ensure_ascii=False, separators=(",", ":"))
+
 def fname(sgg):
     return sgg.replace(" ", "_") + ".json"
 
@@ -33,6 +56,7 @@ def write(sido, recs, months):
             g["b"] = r["built"]
         g["t"].append([round(r["area"], 2), r["price"], r["date"], r.get("floor") or 0])
     os.makedirs(os.path.join(OUT, sido), exist_ok=True)
+    hh = households()
     entries = []
     for sgg, groups in sorted(by_sgg.items()):
         cs = []
@@ -40,6 +64,11 @@ def write(sido, recs, months):
             g["t"].sort(key=lambda x: x[2], reverse=True)
             if not g["b"]:
                 g.pop("b")
+            info = hh.get(f"{sido}|{sgg}|{g['d']}|{g['n']}")
+            if info:
+                g["h"] = info["h"]
+                if info.get("dong"):
+                    g["dc"] = info["dong"]
             cs.append(g)
         cs.sort(key=lambda g: (g["d"], g["n"]))
         trades = sum(len(g["t"]) for g in cs)

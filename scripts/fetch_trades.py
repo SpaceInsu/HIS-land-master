@@ -221,6 +221,7 @@ def main():
             print(f"[공부하기] {sido}: 일부 지역을 못 받아서 이번엔 기존 파일 유지")
         else:
             build_study.write(sido, recs, all_yms)
+    build_study.apply_questions()  # 이미 아는 세대수 붙이기
     print(f"저장: data/questions.json ({len(out)}문제, {seen_regions}개 시군구)")
 
 if __name__ == "__main__":
