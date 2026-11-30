@@ -1,0 +1,347 @@
+{
+"updated": "2026-11-30",
+"sidos": {
+"경기": {
+"updated": "2026-11-30",
+"months": [
+"202611",
+"202610",
+"202609",
+"202608",
+"202607",
+"202606"
+]
+}
+},
+"regions": [
+{
+"sido": "경기",
+"sgg": "가평군",
+"file": "경기/가평군.json",
+"complexes": 31,
+"trades": 114
+},
+{
+"sido": "경기",
+"sgg": "고양시 덕양구",
+"file": "경기/고양시_덕양구.json",
+"complexes": 193,
+"trades": 2577
+},
+{
+"sido": "경기",
+"sgg": "고양시 일산동구",
+"file": "경기/고양시_일산동구.json",
+"complexes": 103,
+"trades": 1006
+},
+{
+"sido": "경기",
+"sgg": "고양시 일산서구",
+"file": "경기/고양시_일산서구.json",
+"complexes": 155,
+"trades": 1521
+},
+{
+"sido": "경기",
+"sgg": "과천시",
+"file": "경기/과천시.json",
+"complexes": 16,
+"trades": 108
+},
+{
+"sido": "경기",
+"sgg": "광명시",
+"file": "경기/광명시.json",
+"complexes": 99,
+"trades": 1119
+},
+{
+"sido": "경기",
+"sgg": "광주시",
+"file": "경기/광주시.json",
+"complexes": 144,
+"trades": 1768
+},
+{
+"sido": "경기",
+"sgg": "구리시",
+"file": "경기/구리시.json",
+"complexes": 121,
+"trades": 871
+},
+{
+"sido": "경기",
+"sgg": "군포시",
+"file": "경기/군포시.json",
+"complexes": 160,
+"trades": 2546
+},
+{
+"sido": "경기",
+"sgg": "김포시",
+"file": "경기/김포시.json",
+"complexes": 168,
+"trades": 2128
+},
+{
+"sido": "경기",
+"sgg": "남양주시",
+"file": "경기/남양주시.json",
+"complexes": 329,
+"trades": 4635
+},
+{
+"sido": "경기",
+"sgg": "동두천시",
+"file": "경기/동두천시.json",
+"complexes": 57,
+"trades": 447
+},
+{
+"sido": "경기",
+"sgg": "부천시 소사구",
+"file": "경기/부천시_소사구.json",
+"complexes": 156,
+"trades": 1200
+},
+{
+"sido": "경기",
+"sgg": "부천시 오정구",
+"file": "경기/부천시_오정구.json",
+"complexes": 112,
+"trades": 290
+},
+{
+"sido": "경기",
+"sgg": "부천시 원미구",
+"file": "경기/부천시_원미구.json",
+"complexes": 243,
+"trades": 2410
+},
+{
+"sido": "경기",
+"sgg": "성남시 분당구",
+"file": "경기/성남시_분당구.json",
+"complexes": 186,
+"trades": 1696
+},
+{
+"sido": "경기",
+"sgg": "성남시 수정구",
+"file": "경기/성남시_수정구.json",
+"complexes": 65,
+"trades": 452
+},
+{
+"sido": "경기",
+"sgg": "성남시 중원구",
+"file": "경기/성남시_중원구.json",
+"complexes": 71,
+"trades": 671
+},
+{
+"sido": "경기",
+"sgg": "수원시 권선구",
+"file": "경기/수원시_권선구.json",
+"complexes": 165,
+"trades": 2864
+},
+{
+"sido": "경기",
+"sgg": "수원시 영통구",
+"file": "경기/수원시_영통구.json",
+"complexes": 139,
+"trades": 2966
+},
+{
+"sido": "경기",
+"sgg": "수원시 장안구",
+"file": "경기/수원시_장안구.json",
+"complexes": 116,
+"trades": 1388
+},
+{
+"sido": "경기",
+"sgg": "수원시 팔달구",
+"file": "경기/수원시_팔달구.json",
+"complexes": 93,
+"trades": 1253
+},
+{
+"sido": "경기",
+"sgg": "시흥시",
+"file": "경기/시흥시.json",
+"complexes": 275,
+"trades": 2855
+},
+{
+"sido": "경기",
+"sgg": "안산시 단원구",
+"file": "경기/안산시_단원구.json",
+"complexes": 72,
+"trades": 1246
+},
+{
+"sido": "경기",
+"sgg": "안산시 상록구",
+"file": "경기/안산시_상록구.json",
+"complexes": 63,
+"trades": 735
+},
+{
+"sido": "경기",
+"sgg": "안성시",
+"file": "경기/안성시.json",
+"complexes": 80,
+"trades": 968
+},
+{
+"sido": "경기",
+"sgg": "안양시 동안구",
+"file": "경기/안양시_동안구.json",
+"complexes": 169,
+"trades": 2244
+},
+{
+"sido": "경기",
+"sgg": "안양시 만안구",
+"file": "경기/안양시_만안구.json",
+"complexes": 143,
+"trades": 1352
+},
+{
+"sido": "경기",
+"sgg": "양주시",
+"file": "경기/양주시.json",
+"complexes": 122,
+"trades": 1436
+},
+{
+"sido": "경기",
+"sgg": "양평군",
+"file": "경기/양평군.json",
+"complexes": 45,
+"trades": 252
+},
+{
+"sido": "경기",
+"sgg": "여주시",
+"file": "경기/여주시.json",
+"complexes": 45,
+"trades": 325
+},
+{
+"sido": "경기",
+"sgg": "연천군",
+"file": "경기/연천군.json",
+"complexes": 19,
+"trades": 73
+},
+{
+"sido": "경기",
+"sgg": "오산시",
+"file": "경기/오산시.json",
+"complexes": 105,
+"trades": 2047
+},
+{
+"sido": "경기",
+"sgg": "용인시 기흥구",
+"file": "경기/용인시_기흥구.json",
+"complexes": 215,
+"trades": 2615
+},
+{
+"sido": "경기",
+"sgg": "용인시 수지구",
+"file": "경기/용인시_수지구.json",
+"complexes": 226,
+"trades": 2595
+},
+{
+"sido": "경기",
+"sgg": "용인시 처인구",
+"file": "경기/용인시_처인구.json",
+"complexes": 119,
+"trades": 1318
+},
+{
+"sido": "경기",
+"sgg": "의왕시",
+"file": "경기/의왕시.json",
+"complexes": 88,
+"trades": 873
+},
+{
+"sido": "경기",
+"sgg": "의정부시",
+"file": "경기/의정부시.json",
+"complexes": 269,
+"trades": 2699
+},
+{
+"sido": "경기",
+"sgg": "이천시",
+"file": "경기/이천시.json",
+"complexes": 131,
+"trades": 936
+},
+{
+"sido": "경기",
+"sgg": "파주시",
+"file": "경기/파주시.json",
+"complexes": 163,
+"trades": 2190
+},
+{
+"sido": "경기",
+"sgg": "평택시",
+"file": "경기/평택시.json",
+"complexes": 305,
+"trades": 3750
+},
+{
+"sido": "경기",
+"sgg": "포천시",
+"file": "경기/포천시.json",
+"complexes": 48,
+"trades": 331
+},
+{
+"sido": "경기",
+"sgg": "하남시",
+"file": "경기/하남시.json",
+"complexes": 112,
+"trades": 1406
+},
+{
+"sido": "경기",
+"sgg": "화성시 동탄구",
+"file": "경기/화성시_동탄구.json",
+"complexes": 140,
+"trades": 3224
+},
+{
+"sido": "경기",
+"sgg": "화성시 만세구",
+"file": "경기/화성시_만세구.json",
+"complexes": 66,
+"trades": 580
+},
+{
+"sido": "경기",
+"sgg": "화성시 병점구",
+"file": "경기/화성시_병점구.json",
+"complexes": 74,
+"trades": 2051
+},
+{
+"sido": "경기",
+"sgg": "화성시 효행구",
+"file": "경기/화성시_효행구.json",
+"complexes": 61,
+"trades": 1006
+}
+]
+}
