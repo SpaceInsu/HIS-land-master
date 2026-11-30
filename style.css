@@ -426,7 +426,7 @@ main { padding-top: 10px; }
   .grid { grid-template-columns: 1fr; }
   #mapbox { height: 288px !important; }
   header { padding: 10px 14px; }
-  header h1 { font-size: 18px; white-space: nowrap; letter-spacing: -0.02em; }
+  header h1 { font-size: 22px; white-space: nowrap; letter-spacing: -0.02em; }
   header h1 small { display: none; }
   .head-right { gap: 6px; }
   .badge { font-size: 10px; padding: 3px 6px; }
