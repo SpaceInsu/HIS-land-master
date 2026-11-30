@@ -19,14 +19,17 @@ import build_study
 
 LIST_URLS = [  # 승인·주소 형식이 맞는 것을 차례로 시도
     "https://apis.data.go.kr/1613000/AptListService3/getSigunguAptList3",
+    "https://apis.data.go.kr/1613000/AptListServiceV4/getSigunguAptListV4",
+    "https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4",
+    "https://apis.data.go.kr/1613000/AptListServiceV3/getSigunguAptListV3",
+    "https://apis.data.go.kr/1613000/AptListService3/getTotalAptList3",
     "https://apis.data.go.kr/1613000/AptListService2/getSigunguAptList2",
     "http://apis.data.go.kr/1611000/AptListService/getSigunguAptList",
 ]
 LIST_URL = LIST_URLS[0]
 BASIS_URLS = [  # 승인된 버전을 찾을 때까지 차례로 시도
-    "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5",
+    "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5",  # 2026-11 시험: 이것만 응답함
     "https://apis.data.go.kr/1613000/AptBasisInfoServiceV4/getAphusBassInfoV4",
-    "https://apis.data.go.kr/1613000/AptBasisInfoServiceV3/getAphusBassInfoV3",
 ]
 MAX_BASIS = int(os.environ.get("HH_MAX_CALLS", "3000"))  # 한 번 돌 때 기본정보 최대 호출 수
 PATH = "data/households.json"
@@ -103,7 +106,7 @@ def main():
                 print(f"[세대수] 단지 목록 API 정상: {u.split('/')[4]} ({'JSON' if jt else 'XML'}) 강남구 {total}단지")
                 break
             except Exception as e:
-                print(f"[세대수] {u.split('/')[4]} {'JSON' if jt else 'XML'} 안 됨: {str(e)[:220]}")
+                print(f"[세대수] {'/'.join(u.split('/')[4:])} {'JSON' if jt else 'XML'} 안 됨: {str(e)[:220]}")
                 items = None
         if items: break
     if not items:
