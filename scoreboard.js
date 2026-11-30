@@ -4,7 +4,7 @@
 // 게임 스크립트(index.html)는 끝날 때 'game:finish' 신호만 보내고, 나머지는 이 파일이 처리합니다.
 (() => {
   // 구글 Apps Script 웹 앱 주소(…/exec). 비어 있으면 이 기기 기록만 보여 줍니다.
-  const ENDPOINT = '';
+  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw9SrdIomW-XZ8PYfUMJuw_qm8GhTlqnfX4DkIUs2NY0L3LavYMXzvqn-Ub1sRBTvnyTg/exec';
   const $ = s => document.querySelector(s);
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS_NAME = 'hisNick', LS_LOCAL = 'hisScores', LS_DEV = 'hisDevice';
