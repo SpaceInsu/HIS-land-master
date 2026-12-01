@@ -122,7 +122,7 @@ table.rank .dot { flex: none; display: inline-block; width: 10px; height: 10px; 
   .legend small { display: none; }
   .legend b { font-size: 12px; margin-bottom: 3px; }
   .legend i { width: 14px; height: 10px; }
-  table.rank td:nth-child(4), table.rank th:nth-child(4) { display: none; }
+  table.rank td:nth-child(4), table.rank th:nth-child(4), table.rank td:nth-child(5), table.rank th:nth-child(5) { display: none; }
   .f-sel select { font-size: 14px; padding: 6px 8px; }
   .chip { font-size: 13px; padding: 5px 8px; }
   table.rank td:nth-child(3), table.rank th:nth-child(3) { display: none; }
