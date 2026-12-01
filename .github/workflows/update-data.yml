@@ -8,6 +8,9 @@ on:
       molit_force:
         description: "예비 길(공개시스템 CSV)을 오늘 이미 갱신했어도 다시 받기 (1)"
         default: "0"
+      only_households:
+        description: "실거래가는 건너뛰고 세대수만 채우기 (1)"
+        default: "0"
 
 permissions:
   contents: write
@@ -21,13 +24,20 @@ jobs:
         with:
           python-version: "3.12"
       - name: 국토부 실거래가 받기
+        if: ${{ github.event.inputs.only_households != '1' }}
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           MOLIT_FORCE: ${{ github.event.inputs.molit_force || '0' }}
         run: python scripts/fetch_trades.py
+      - name: 세대수 채우기 (공동주택 단지 정보, 실패해도 계속)
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/fetch_households.py
       - name: 바뀐 내용 저장
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
           git add data/questions.json data/study
+          if [ -f data/households.json ]; then git add data/households.json; fi
           git diff --cached --quiet || (git commit -m "실거래가 문제집 자동 갱신" && git push)

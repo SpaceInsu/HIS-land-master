@@ -331,20 +331,23 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 function renderHints(q) {
   const pend = '확인 중…';
   const row = (k, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><span>${esc(k)}</span><span>${v}</span></div>`;
+  // 역세권: 꼬리표 + 노선 색 아이콘 + 역 이름·거리
+  const stationHtml = (t, lines) => { const m = String(t).match(/^(.*?)\s*\((.*)\)$/); return m ? `<em class="tag">${esc(m[1])}</em> <small>${window.SUBWAY ? SUBWAY.badges(lines) : ''}${esc(m[2])}</small>` : esc(t); };
   const split = t => { const m = String(t).match(/^(.*?)\s*\((.*)\)$/); return m ? `<em class="tag">${esc(m[1])}</em> <small>${esc(m[2])}</small>` : esc(t); };
   const school = q.school ? (q.school.includes(' · ') ? `${esc(q.school.split(' · ')[0])} <small>${esc(q.school.split(' · ')[1])}</small>` : esc(q.school)) : (q.enriching ? pend : '-');
   $('hints').innerHTML = [
     row('아파트', esc(q.name), 'name'),
     row('지역', esc(q.region)),
     row('전용면적', `${q.area}㎡ <small>약 ${Math.round(q.area / 3.3058)}평</small>`),
+    // 준공은 세부 정보를 접어도 바로 보이게 (사용자 요청 2026-12-01)
+    row('준공', q.built ? `${q.built}년 <small>${new Date().getFullYear() - q.built}년차</small>` : esc(q.builtNote || '정보 없음')),
     '<div class="sec">세부 정보</div>',
     q.kb ? row('시세 기준', esc(q.ym)) : row('최근 거래일', esc(q.date || q.ym)),
-    row('준공', q.built ? `${q.built}년` : esc(q.builtNote || '정보 준비 중')),
     row('세대수', q.households ? `${q.households.toLocaleString()}세대` : esc(q.hhNote || '정보 준비 중')),
     ...(q.floor ? [row('층', `${q.floor}층`)] : []),
     row('평지 여부', q.flat ? split(q.flat) : (q.enriching ? pend : '-')),
     row('초등학교', school),
-    row('역세권', q.station ? split(q.station) : (q.enriching ? pend : '-')),
+    row('역세권', q.station ? stationHtml(q.station, q.stationLines) : (q.enriching ? pend : '-')),
   ].join('');
 }
 // 가장 가까운 초등학교 (카카오 장소검색, 학교 카테고리)
@@ -366,10 +369,13 @@ function findStation(q) {
     if (!kakaoReady || !kakao.maps.services) return res(null);
     new kakao.maps.services.Places().categorySearch('SW8', (d, st) => {
       if (st !== kakao.maps.services.Status.OK || !d.length) return res('역 없음 (반경 3km 안에 지하철역 없음)');
-      const e = d[0], m = +e.distance;
+      // 가장 가까운 역과 그 역의 노선들(환승역이면 여러 개) → 노선 색 아이콘
+      const n = window.SUBWAY ? SUBWAY.nearest(d) : { name: d[0].place_name, m: +d[0].distance, lines: [] };
+      const m = n.m;
       const label = m <= 500 ? '역세권' : m <= 1000 ? '역 근처' : '역과 멂';
       const dist = m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
-      res(`${label} (${e.place_name} · 약 ${dist}, 도보 ${Math.max(1, Math.round(m / 67))}분)`);
+      q.stationLines = n.lines;
+      res(`${label} (${n.name} · 약 ${dist}, 도보 ${Math.max(1, Math.round(m / 67))}분)`);
     }, { location: new kakao.maps.LatLng(q.lat, q.lng), radius: 3000, sort: kakao.maps.services.SortBy.DISTANCE });
   });
 }
@@ -433,6 +439,7 @@ $('btn-again').addEventListener('click', start);
 loadKakao();
 }
 </script>
+<script src="lines.js?v=20261201a"></script>
 <script src="feedback.js?v=20261130e" defer></script>
 <script src="ui.js?v=20261130d" defer></script>
 <script src="scoreboard.js?v=20261130c" defer></script>

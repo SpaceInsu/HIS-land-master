@@ -223,11 +223,11 @@ function renderTable() {
   const b = band();
   $('list-title').textContent = `${S.data.sgg} · ${b.label}${b.perPy ? ' (평당가)' : ` (${b.sub})`} 가격 순위`;
   $('list-meta').textContent = `${S.ranked.length}곳에서 거래 · 6개월 안 거래가의 가운데값`;
-  $('rank').innerHTML = `<thead><tr><th>#</th><th>단지</th><th>동네</th><th class="num">준공</th><th class="num">${b.perPy ? '평당가' : '가격'}</th><th class="num">거래</th></tr></thead><tbody>` +
+  $('rank').innerHTML = `<thead><tr><th>#</th><th>단지</th><th>동네</th><th class="num">준공</th><th class="num">세대수</th><th class="num">${b.perPy ? '평당가' : '가격'}</th><th class="num">거래</th></tr></thead><tbody>` +
     S.ranked.map(x => `<tr data-i="${x.i}" tabindex="0"${S.selected === x.i ? ' class="sel"' : ''}>
       <td>${x.rank}</td><td><i class="dot" style="background:${COLORS[x.cls]}"></i>${esc(x.c.n)}</td><td>${esc(x.c.d)}</td>
-      <td class="num">${x.c.b || '-'}</td><td class="num">${b.perPy ? pyWon(x.v) : won(x.v)}</td><td class="num">${x.ts.length}건</td></tr>`).join('') +
-    (S.ranked.length ? '' : `<tr><td colspan="6">이 지역에는 ${esc(b.label)} 거래가 없어요. 다른 평수를 골라 보세요.</td></tr>`) + '</tbody>';
+      <td class="num">${x.c.b || '-'}</td><td class="num">${x.c.h ? x.c.h.toLocaleString() : '-'}</td><td class="num">${b.perPy ? pyWon(x.v) : won(x.v)}</td><td class="num">${x.ts.length}건</td></tr>`).join('') +
+    (S.ranked.length ? '' : `<tr><td colspan="7">이 지역에는 ${esc(b.label)} 거래가 없어요. 다른 평수를 골라 보세요.</td></tr>`) + '</tbody>';
 }
 $('rank').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) select(+tr.dataset.i, true); });
 $('rank').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-i]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(+tr.dataset.i, true); } });
@@ -274,7 +274,7 @@ function renderDetail(i) {
     <div class="hints">
       <div><span>주소</span><span>${esc(c.d)} ${esc(c.j)}</span></div>
       <div><span>준공</span><span>${c.b ? `${c.b}년 <small>${age}년차</small>` : '-'}</span></div>
-      <div><span>세대수</span><span class="soon">준비 중 <small>단지 기본정보 연결 예정</small></span></div>
+      <div><span>세대수</span>${c.h ? `<span>${c.h.toLocaleString()}세대${c.dc ? ` <small>${c.dc}개 동</small>` : ''}</span>` : `<span class="soon">${S.data.c.some(x => x.h) ? '정보 없음 <small>단지 정보에서 못 찾음</small>' : '준비 중 <small>단지 정보 받는 중</small>'}</span>`}</div>
       <div class="sec">평수별 거래 <small>(최근 6개월)</small></div>
     </div>
     <table class="types"><thead><tr><th>전용</th><th class="num">가운데값</th><th class="num">최근 거래</th><th class="num">건수</th></tr></thead><tbody>${rows}</tbody></table>
@@ -298,9 +298,10 @@ async function enrich(x) {
   const lat = x.pos.getLat(), lng = x.pos.getLng();
   const [slope, school, station] = await Promise.all([
     findSlope(lat, lng).catch(() => null), findSchool(lat, lng).catch(() => null), findStation(lat, lng).catch(() => null)]);
-  c.near = { slope: slope ? split(slope) : '-', school: school ? (school.includes(' · ') ? `${esc(school.split(' · ')[0])}<small>${esc(school.split(' · ')[1])}</small>` : esc(school)) : '-', station: station ? split(station) : '-' };
+  c.near = { slope: slope ? split(slope) : '-', school: school ? (school.includes(' · ') ? `${esc(school.split(' · ')[0])}<small>${esc(school.split(' · ')[1])}</small>` : esc(school)) : '-', station: station ? (typeof station === 'string' ? split(station) : stationHtml(station)) : '-' };
   put('d-slope', c.near.slope); put('d-school', c.near.school); put('d-station', c.near.station);
 }
+const stationHtml = st => { const m = st.text.match(/^(.*?)\s*\((.*)\)$/); return `<em class="tag">${esc(m[1])}</em><small>${window.SUBWAY ? SUBWAY.badges(st.lines) : ''}${esc(m[2])}</small>`; };
 const distTxt = m => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
 function findSchool(lat, lng) {
   return new Promise(res => new kakao.maps.services.Places().categorySearch('SC4', (d, st) => {
@@ -313,9 +314,10 @@ function findSchool(lat, lng) {
 function findStation(lat, lng) {
   return new Promise(res => new kakao.maps.services.Places().categorySearch('SW8', (d, st) => {
     if (st !== kakao.maps.services.Status.OK || !d.length) return res('역 없음 (반경 3km 안에 지하철역 없음)');
-    const e = d[0], m = +e.distance;
+    const n = window.SUBWAY ? SUBWAY.nearest(d) : { name: d[0].place_name, m: +d[0].distance, lines: [] };
+    const m = n.m;
     const label = m <= 500 ? '역세권' : m <= 1000 ? '역 근처' : '역과 멂';
-    res(`${label} (${e.place_name} · 약 ${distTxt(m)}, 도보 ${Math.max(1, Math.round(m / 67))}분)`);
+    res({ text: `${label} (${n.name} · 약 ${distTxt(m)}, 도보 ${Math.max(1, Math.round(m / 67))}분)`, lines: n.lines });
   }, { location: new kakao.maps.LatLng(lat, lng), radius: 3000, sort: kakao.maps.services.SortBy.DISTANCE }));
 }
 async function findSlope(lat, lng) {
