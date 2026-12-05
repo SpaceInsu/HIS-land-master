@@ -7,6 +7,7 @@
   // 시트 쪽 코드는 tools/feedback-apps-script.gs
   const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw9SrdIomW-XZ8PYfUMJuw_qm8GhTlqnfX4DkIUs2NY0L3LavYMXzvqn-Ub1sRBTvnyTg/exec';
   const ready = () => !!ENDPOINT;
+  const $ = sel => document.querySelector(sel);   // 이 파일 전용 (예전엔 게임 쪽 $를 빌려 써서, 그게 없으면 창이 안 열렸음)
 
   // 지금 보고 있는 화면과 문제를 읽어 옴
   function context() {
