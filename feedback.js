@@ -28,9 +28,10 @@
   btn.type = 'button'; btn.className = 'fb-open'; btn.textContent = '의견 보내기';
   const header = document.querySelector('header');
   const wrap = document.createElement('div'); wrap.className = 'head-right';
-  const badge = header.querySelector('.badge');
-  if (badge) wrap.appendChild(badge);
-  wrap.appendChild(btn); header.appendChild(wrap);
+  // 머리줄 순서: [로고] ········ [의견 보내기] [게임|공부하기]  (탭이 맨 오른쪽, 2026-12-05)
+  wrap.appendChild(btn);
+  const tabs = header.querySelector('.tabs');
+  if (tabs) header.insertBefore(wrap, tabs); else header.appendChild(wrap);
 
   const modal = document.createElement('div');
   modal.className = 'modal'; modal.id = 'fb-modal';

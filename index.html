@@ -7,13 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261130e">
+<link rel="stylesheet" href="style.css?v=20261205a">
 </head>
 <body>
 <header>
   <h1><a href="./" class="home" title="처음 화면으로">집값 관상가<small>수도권 아파트 시세 맞히기</small></a></h1>
   <nav class="tabs" aria-label="화면 고르기"><a href="./" aria-current="page">게임</a><a href="study.html">공부하기</a></nav>
-  <span class="badge">초안 · 샘플(추정) 데이터</span>
 </header>
 <main>
   <section id="s-start" class="screen on">
@@ -26,7 +25,8 @@
         <label><input type="checkbox" name="region" value="경기" checked><span>경기</span></label>
         <label><input type="checkbox" name="region" value="인천" checked><span>인천</span></label>
       </fieldset>
-      <p class="rounds-note" id="rounds-note">10라운드</p>
+      <label class="big-only" id="big-only-wrap"><input type="checkbox" id="big-only"><span>300세대 이상 단지만</span></label>
+      <p class="rounds-note" id="rounds-note">5라운드</p>
       <p class="region-msg" id="region-msg" role="alert"></p>
       <button id="btn-start">게임 시작</button>
       <p class="note"><b>정답은 어떻게 정하나요?</b><br>그 아파트 단지가 최근 3개월 안에 실제로 팔린 가격(국토부 실거래가)이에요. 결과 화면에서 이 단지가 같은 동네 평균(KB 시세)보다 얼마나 비싸거나 싼지도 함께 보여 드려요.<br><small>실거래 자료를 아직 못 받은 동안에는 KB 동네 평균으로 대신 채점해요.</small></p>
@@ -52,6 +52,7 @@
         <div class="row"><button class="ghost" id="btn-rv" style="flex:1">로드뷰로 동네 둘러보기</button></div>
         <h3>내 예상 가격</h3>
         <div class="price" id="guess-text">5억</div>
+        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 손을 떼면 끝</span></p>
         <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
         <div class="ticks" aria-hidden="true"><span class="minor" style="left:28.08%"></span><span class="minor" style="left:35.44%"></span><span class="minor" style="left:45.80%"></span><span class="minor" style="left:49.74%"></span><span class="minor" style="left:53.16%"></span><span class="minor" style="left:56.17%"></span><span class="minor" style="left:86.94%"></span><span class="minor" style="left:94.30%"></span><span data-v="1" style="left:0.00%">1억</span><span data-v="2" style="left:17.72%">2억</span><span data-v="5" style="left:41.14%">5억</span><span data-v="10" style="left:58.86%">10억</span><span data-v="20" style="left:76.58%">20억</span><span data-v="50" style="left:100.00%">50억</span></div>
         <div class="row"><input type="number" id="guess-num" min="10000" max="500000" step="1000" value="50000"><span>만원</span></div>
@@ -78,7 +79,7 @@
     <div class="card center" style="max-width:640px;margin:20px auto;">
       <h2>최종 점수</h2>
       <div class="big" id="f-total"></div>
-      <p style="color:var(--muted)" id="f-max">만점 50,000점</p>
+      <p style="color:var(--muted)" id="f-max">만점 25,000점</p>
       <table id="f-table"></table>
       <div class="row" style="justify-content:center"><button id="btn-again">다시 하기</button></div>
       <p style="color:var(--muted);font-size:13px">순위표는 닉네임별 최고 점수로 매겨요. 친구와 같은 문제로 대결하기, 서민형/금수저형 체급 모드는 준비 중이에요.</p>
@@ -113,7 +114,7 @@ const SAMPLE = [
   { name:"송도동 ○○(예시)",       region:"인천 연수구 송도동", area:84, floor:25, built:2016, ym:"2026-09", price:80000,  lat:37.3920, lng:126.6390 },
   { name:"부평동 ○○(예시)",       region:"인천 부평구 부평동", area:59, floor:6,  built:1996, ym:"2026-07", price:35000,  lat:37.4930, lng:126.7230 },
 ];
-const ROUNDS = 10, MAX = 5000;
+const ROUNDS = 5, MAX = 5000;  // 5라운드 (2026-12-05 친구 피드백으로 롤백)
 // 실제 문제집: data/questions.json 이 있으면 그것을 쓰고, 없으면 위 SAMPLE 사용
 let QUESTIONS = SAMPLE, DATA_SOURCE = '샘플(추정)', REAL = null, REAL_META = null;
 fetch('data/questions.json', { cache: 'no-store' })
@@ -121,15 +122,19 @@ fetch('data/questions.json', { cache: 'no-store' })
   .then(d => {
     const items = (d.items || []).filter(q => q.price >= 10000 && q.price <= 500000);
     // 국토부 실거래가 문제집: 좌표 대신 주소가 들어 있음 → 게임 시작 때 카카오로 위치를 찾음
-    if (items.length >= ROUNDS && items.some(q => q.address && !q.lat)) { REAL = items; REAL_META = d; return; }
+    if (items.length >= ROUNDS && items.some(q => q.address && !q.lat)) { REAL = items; REAL_META = d; if (typeof bigReady === 'function') bigReady(); return; }
     const list = items.filter(q => q.lat && q.lng);
-    if (list.length >= ROUNDS) { QUESTIONS = list; DATA_SOURCE = d.source || '실데이터'; document.querySelector('.badge').textContent = `데이터: ${DATA_SOURCE} · ${d.updated || ''}`; }
+    if (list.length >= ROUNDS) { QUESTIONS = list; DATA_SOURCE = d.source || '실데이터';  }
   }).catch(() => {});
 
 // ===== 점수 (공식은 화면에 노출하지 않음) =====
+// GeoGuessr 방식: 5000 × e^(−10 × 거리 / 지도 크기).
+// 여기서 '거리' = 가격 차이를 비율(로그)로 잰 것, '지도 크기' = 1억~50억 전체 폭(log 50).
+// 1% 안쪽이면 만점. 대략 10% 차이 ≈ 3,900점, 1.5배 ≈ 1,800점, 2배 ≈ 850점.
 function scoreOf(guess, actual) {
-  const err = Math.abs(guess - actual) / actual;
-  return Math.round(MAX * Math.pow(Math.max(0, 1 - err), 2));
+  const d = Math.abs(Math.log(guess / actual));
+  if (d <= Math.log(1.01)) return MAX;
+  return Math.round(MAX * Math.exp(-10 * d / Math.log(MAX_P / MIN_P)));
 }
 function won(man) {
   const eok = Math.floor(man / 10000), rest = Math.round(man % 10000);
@@ -272,7 +277,8 @@ function geocode(addr) {
 }
 async function buildRealQuestions() {
   const out = [];
-  for (const q0 of shuffle(REAL.filter(q => inRegion(q.sido))).slice(0, 40)) {
+  const big = BIG_ONLY && REAL.filter(q => q.households >= 300).length >= ROUNDS * 3;
+  for (const q0 of shuffle(REAL.filter(q => inRegion(q.sido) && (!big || q.households >= 300))).slice(0, 40)) {
     if (out.length >= ROUNDS) break;
     if (out.some(o => o.name === q0.name)) continue;
     const pos = await geocode(q0.address);
@@ -290,7 +296,21 @@ const inRegion = sido => REGIONS.includes(String(sido || '').slice(0, 2));
 const regionBoxes = [...document.querySelectorAll('input[name=region]')];
 try { const saved = JSON.parse(localStorage.getItem('regions') || 'null'); if (Array.isArray(saved) && saved.length) regionBoxes.forEach(b => b.checked = saved.includes(b.value)); } catch (e) {}
 regionBoxes.forEach(b => b.addEventListener('change', () => { $('region-msg').textContent = ''; }));
+// 300세대 이상만 (이 기기에 기억). 세대수 자료가 아직 없으면 잠가 둠
+let BIG_ONLY = false;
+const bigBox = $('big-only');
+try { bigBox.checked = localStorage.getItem('bigOnly') === '1'; } catch (e) {}
+function bigReady() {
+  const n = REAL ? REAL.filter(q => q.households >= 300).length : 0;
+  const ok = n >= ROUNDS * 3;
+  bigBox.disabled = !ok;
+  $('big-only-wrap').classList.toggle('off', !ok);
+  $('big-only-wrap').title = ok ? '' : '세대수 자료를 받는 중이라 아직 고를 수 없어요';
+  $('big-only-wrap').querySelector('span').innerHTML = ok ? '300세대 이상 단지만' : '300세대 이상 단지만 <small>(세대수 자료 준비 중)</small>';
+}
+bigBox.addEventListener('change', () => { try { localStorage.setItem('bigOnly', bigBox.checked ? '1' : '0'); } catch (e) {} });
 async function start() {
+  BIG_ONLY = bigBox.checked && !bigBox.disabled;
   REGIONS = regionBoxes.filter(b => b.checked).map(b => b.value);
   if (!REGIONS.length) { show('s-start'); $('region-msg').textContent = '출제 지역을 하나 이상 골라 주세요.'; return; }
   try { localStorage.setItem('regions', JSON.stringify(REGIONS)); } catch (e) {}
@@ -299,8 +319,7 @@ async function start() {
     $('btn-start').textContent = '문제 만드는 중…';
     try { pool = await buildRealQuestions(); } catch (e) { pool = null; }
     $('btn-start').textContent = '게임 시작';
-    if (pool && pool.length >= ROUNDS) document.querySelector('.badge').textContent = `국토부 실거래가 · ${REAL_META.updated} 갱신`;
-    else pool = null;
+    if (!pool || pool.length < ROUNDS) pool = null;
   }
   if (!pool && kakaoReady && KB_REGIONS && kakao.maps.services) {
     $('btn-start').textContent = '문제 만드는 중…';
@@ -308,7 +327,6 @@ async function start() {
     $('btn-start').textContent = '게임 시작';
     if (!pool || pool.length < ROUNDS) pool = null;
   }
-  if (pool && pool[0].kb) document.querySelector('.badge').textContent = `KB부동산 ${KB_META.basis} 동네 평균 기준`;
   if (!pool) {
     const local = QUESTIONS.filter(q => inRegion(q.region));
     pool = shuffle(local.length >= ROUNDS ? local : [...QUESTIONS]).slice(0, ROUNDS);
@@ -341,10 +359,11 @@ function renderHints(q) {
     row('전용면적', `${q.area}㎡ <small>약 ${Math.round(q.area / 3.3058)}평</small>`),
     // 준공은 세부 정보를 접어도 바로 보이게 (사용자 요청 2026-12-01)
     row('준공', q.built ? `${q.built}년 <small>${new Date().getFullYear() - q.built}년차</small>` : esc(q.builtNote || '정보 없음')),
+    // 세대수·층(전체 층수)도 바로 보이게 (친구 피드백 2026-12-05)
+    row('세대수', q.households ? `${q.households.toLocaleString()}세대` : '<small>정보 준비 중</small>'),
+    row('층', q.floor ? `${q.floor}층 <small>${q.topFloor ? `/ 전체 ${q.topFloor}층` : '/ 전체 층수 준비 중'}</small>` : (q.topFloor ? `<small>전체 ${q.topFloor}층</small>` : '-')),
     '<div class="sec">세부 정보</div>',
     q.kb ? row('시세 기준', esc(q.ym)) : row('최근 거래일', esc(q.date || q.ym)),
-    row('세대수', q.households ? `${q.households.toLocaleString()}세대` : esc(q.hhNote || '정보 준비 중')),
-    ...(q.floor ? [row('층', `${q.floor}층`)] : []),
     row('평지 여부', q.flat ? split(q.flat) : (q.enriching ? pend : '-')),
     row('초등학교', school),
     row('역세권', q.station ? stationHtml(q.station, q.stationLines) : (q.enriching ? pend : '-')),
@@ -398,13 +417,50 @@ async function enrich(q) {
   if (state && state.pool[state.i] === q && $('s-round').classList.contains('on')) renderHints(q);
 }
 
-function setGuess(p) {
+function setGuess(p, keepThumb) {
   p = Math.max(MIN_P, Math.min(MAX_P, p));
   $('guess-text').textContent = won(p);
   $('guess-num').value = p;
-  $('guess-range').value = toSlider(p);
+  if (!keepThumb) $('guess-range').value = toSlider(p);
 }
-$('guess-range').addEventListener('input', e => setGuess(toPrice(+e.target.value)));
+// ===== 가격 슬라이더 길게 누르기 = 돋보기 (세밀 조정) =====
+// 손잡이를 0.45초 가만히 누르고 있으면, 그 자리를 기준으로 10배 촘촘하게 움직여요(100만원 단위).
+// 비유: 자를 돋보기로 확대해서 눈금 사이를 재는 것. 손을 떼면 원래 자로 돌아옵니다.
+const ZOOM = 10, HOLD_MS = 450;
+let zoom = null, holdTimer = null, holdX = 0, holdY = 0;
+const rangeEl = $('guess-range'), priceBox = rangeEl.closest('.card');
+function zoomOn() {
+  zoom = { v0: +rangeEl.value, p0: +$('guess-num').value };
+  priceBox.classList.add('zoom');
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+function zoomOff() {
+  clearTimeout(holdTimer); holdTimer = null;
+  if (!zoom) return;
+  zoom = null; priceBox.classList.remove('zoom');
+  setGuess(+$('guess-num').value);   // 손잡이를 실제 가격 자리로
+}
+function armHold(x, y) {
+  clearTimeout(holdTimer); holdX = x; holdY = y;
+  holdTimer = setTimeout(() => { holdTimer = null; if (!zoom) zoomOn(); }, HOLD_MS);
+}
+rangeEl.addEventListener('pointerdown', e => armHold(e.clientX, e.clientY));
+rangeEl.addEventListener('pointermove', e => {
+  if (zoom || !holdTimer) return;
+  // 움직이는 중이면 타이머 다시: 끌다가 멈춰서 누르고 있으면 그때 돋보기
+  if (Math.abs(e.clientX - holdX) > 4 || Math.abs(e.clientY - holdY) > 4) armHold(e.clientX, e.clientY);
+});
+['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(t => rangeEl.addEventListener(t, zoomOff));
+document.addEventListener('pointerup', zoomOff);
+rangeEl.addEventListener('contextmenu', e => e.preventDefault());   // 휴대폰 길게 누르기 메뉴 막기
+rangeEl.addEventListener('input', e => {
+  const v = +e.target.value;
+  if (zoom) {
+    const p = zoom.p0 * Math.pow(MAX_P / MIN_P, (v - zoom.v0) / 1000 / ZOOM);
+    return setGuess(Math.round(p / 100) * 100, true);
+  }
+  setGuess(toPrice(v));
+});
 $('guess-num').addEventListener('change', e => setGuess(+e.target.value || MIN_P));
 
 $('btn-submit').addEventListener('click', () => {
@@ -434,13 +490,14 @@ function finish() {
   // 점수판(scoreboard.js)에 한 판 끝났다고 알림
   window.dispatchEvent(new CustomEvent('game:finish', { detail: { total: state.total, rounds: state.log.map(r => r.score), regions: (typeof REGIONS !== 'undefined' ? REGIONS : []).join('·') } }));
 }
+bigReady();
 $('btn-start').addEventListener('click', start);
 $('btn-again').addEventListener('click', start);
 loadKakao();
 }
 </script>
 <script src="lines.js?v=20261201a"></script>
-<script src="feedback.js?v=20261130e" defer></script>
+<script src="feedback.js?v=20261205a" defer></script>
 <script src="ui.js?v=20261130d" defer></script>
 <script src="scoreboard.js?v=20261130c" defer></script>
 </body>
