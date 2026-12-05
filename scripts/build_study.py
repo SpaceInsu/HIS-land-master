@@ -35,6 +35,8 @@ def apply_questions():
         info = hh.get(f"{it.get('sido')}|{it.get('sgg')}|{it.get('dong')}|{it.get('name')}")
         if info:
             it["households"] = info["h"]
+            if info.get("top"):
+                it["topFloor"] = info["top"]
     with open("data/questions.json", "w", encoding="utf-8") as f:
         json.dump(q, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -69,6 +71,8 @@ def write(sido, recs, months):
                 g["h"] = info["h"]
                 if info.get("dong"):
                     g["dc"] = info["dong"]
+                if info.get("top"):
+                    g["tf"] = info["top"]
             cs.append(g)
         cs.sort(key=lambda g: (g["d"], g["n"]))
         trades = sum(len(g["t"]) for g in cs)
