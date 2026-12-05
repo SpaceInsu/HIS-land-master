@@ -178,11 +178,18 @@ function colorIdx(v) {
 // ---------- 지도 위 단지 표시 ----------
 let pins = [];
 function clearPins() { pins.forEach(p => p.ov && p.ov.setMap(null)); pins = []; }
+// 동그라미 크기 = 평수 (사용자 요청 2026-12-05). 정확한 비례는 아니고 큰 평수일수록 커지게
+// 지금 고른 평수 구간의 거래(없으면 전체 거래) 전용면적 가운데값 → 0~1
+const sizeOf = x => {
+  const ts = x.ts && x.ts.length ? x.ts : x.c.t;
+  const a = median(ts.map(t => t[0]));
+  return Math.max(0, Math.min(1, (Math.sqrt(a) - Math.sqrt(30)) / (Math.sqrt(150) - Math.sqrt(30))));
+};
 function pinHtml(x) {
   const b = band();
   const label = x.v == null ? '' : b.perPy ? pyWon(x.v) : shortWon(x.v);
   return `<button type="button" class="pin${x.v == null ? ' empty' : ''}${S.selected === x.i ? ' sel' : ''}" data-i="${x.i}"
-    style="--c:${x.v == null ? '#b7ae9c' : COLORS[x.cls]};--t:${INK_ON[x.cls] ? '#fffdf7' : '#1b1a17'}"
+    style="--z:${sizeOf(x).toFixed(2)};--c:${x.v == null ? '#b7ae9c' : COLORS[x.cls]};--t:${INK_ON[x.cls] ? '#fffdf7' : '#1b1a17'}"
     title="${esc(x.c.n)}${x.v == null ? ' (이 평수 거래 없음)' : ' · ' + esc(b.perPy ? pyWon(x.v) + '/평' : won(x.v))}"><span>${esc(label)}</span></button>`;
 }
 async function placePins(token) {
@@ -247,7 +254,8 @@ function renderLegend() {
   $('legend').innerHTML = `<b>${esc(b.label)} ${b.perPy ? '전용 1평당 가격' : '가격'}</b>
     <small>${S.scale === 'rank' ? '이 지역 안에서 비싼 순서로 6등분' : '정해진 금액으로 나눔 (다른 지역과 비교용)'}</small>
     <ul>${steps.reverse().join('') || '<li>이 평수 거래가 없어요</li>'}</ul>
-    ${S.showEmpty ? '<div class="lg-empty"><i></i>이 평수 거래 없음</div>' : ''}`;
+    ${S.showEmpty ? '<div class="lg-empty"><i></i>이 평수 거래 없음</div>' : ''}
+    <div class="lg-size"><span style="--z:0"></span><span style="--z:.5"></span><span style="--z:1"></span>동그라미가 클수록 넓은 평수</div>`;
 }
 
 // ---------- 표 ----------
