@@ -255,7 +255,7 @@ function renderLegend() {
     <small>${S.scale === 'rank' ? '이 지역 안에서 비싼 순서로 6등분' : '정해진 금액으로 나눔 (다른 지역과 비교용)'}</small>
     <ul>${steps.reverse().join('') || '<li>이 평수 거래가 없어요</li>'}</ul>
     ${S.showEmpty ? '<div class="lg-empty"><i></i>이 평수 거래 없음</div>' : ''}
-    <div class="lg-size"><span style="--z:0"></span><span style="--z:.5"></span><span style="--z:1"></span>동그라미가 클수록 넓은 평수</div>`;
+    <div class="lg-size"><span style="--z:0"></span><span style="--z:.5"></span><span style="--z:1"></span>평수 <small>(클수록 넓은 평)</small></div>`;
 }
 
 // ---------- 표 ----------
@@ -265,7 +265,7 @@ function renderTable() {
   $('list-meta').textContent = `${S.ranked.length}곳에서 거래 · 6개월 안 거래가의 가운데값`;
   $('rank').innerHTML = `<thead><tr><th>#</th><th>단지</th><th>동네</th><th class="num">준공</th><th class="num">세대수</th><th class="num">${b.perPy ? '평당가' : '가격'}</th><th class="num">거래</th></tr></thead><tbody>` +
     S.ranked.map(x => `<tr data-i="${x.i}" tabindex="0"${S.selected === x.i ? ' class="sel"' : ''}>
-      <td>${x.rank}</td><td><i class="dot" style="background:${COLORS[x.cls]}"></i>${esc(x.c.n)}</td><td>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</td>
+      <td>${x.rank}</td><td><i class="dot" style="background:${COLORS[x.cls]}"></i><span class="nm">${esc(x.c.n)}<small>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</small></span></td><td>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</td>
       <td class="num">${x.c.b || '-'}</td><td class="num">${x.c.h ? x.c.h.toLocaleString() : '-'}</td><td class="num">${b.perPy ? pyWon(x.v) : won(x.v)}</td><td class="num">${x.ts.length}건</td></tr>`).join('') +
     (S.ranked.length ? '' : `<tr><td colspan="7">이 지역에는 ${esc(b.label)} 거래가 없어요. 다른 평수를 골라 보세요.</td></tr>`) + '</tbody>';
 }
