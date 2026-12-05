@@ -1,51 +1,30 @@
-/* 2인 대결 모드 (duel.js) 겉모습. 1번 선수 = 파랑 잉크, 2번 선수 = 인주 빨강 */
+/* 2인 대결 모드 (duel.js) 겉모습. 나 = 파랑 잉크, 친구 = 인주 빨강 */
 :root { --p0: #1f4e8c; --p1: var(--stamp); }
 .p0 { color: var(--p0); }
 .p1 { color: var(--p1); }
 
 /* 시작 화면 */
 .duel-mode { margin-bottom: 14px; }
-.duel-p2 { margin-top: -6px; }
+.duel-help { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+.duel-invite { margin: 0 0 16px; padding: 12px; border: 2px dashed var(--stamp); background: var(--stamp-soft); }
+.duel-invite p { margin: 4px 0; }
+.duel-code { display: inline-block; margin: 0 0 6px; padding: 2px 10px; background: var(--ink); color: var(--paper); font-size: 13px; letter-spacing: .08em; }
+.duel-leave { font-size: 13px; color: var(--muted); }
 
-/* 라운드: 누구 차례 띠 */
-.duel-bar { display: none; }
-body.duel-on .duel-bar {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 8px; padding: 6px 10px; border: 2px solid var(--ink); background: var(--card);
-  font-size: 14px;
-}
-.duel-bar .who { padding: 2px 10px; color: var(--paper); font-size: 15px; }
-.duel-bar .who.p0 { background: var(--p0); }
-.duel-bar .who.p1 { background: var(--p1); }
-.duel-bar .sc { font-weight: 600; }
-body.duel-on #total-label { visibility: hidden; }
+/* 링크 보내기 창 */
+.duel-share-box { max-width: 400px; height: auto; display: block; padding: 24px 22px; text-align: center; }
+.duel-share-title { margin: 6px 0 8px; font-size: 20px; }
+.duel-share-msg { font-size: 15px; line-height: 1.6; margin: 0 0 16px; color: var(--muted); }
+.duel-send, .duel-close { width: 100%; }
+.duel-copied { min-height: 1.2em; margin: 8px 0; font-size: 13px; color: var(--p0); }
 
-/* 폰 넘기기 창 */
-.duel-pass { background: rgba(27, 26, 23, .96); }
-.duel-pass-box { max-width: 380px; height: auto; display: block; align-items: center; padding: 28px 22px; text-align: center; background: var(--card); }
-.duel-lock { font-size: 44px; margin: 0; }
-.duel-pass-msg { font-size: 18px; line-height: 1.6; margin: 8px 0 18px; }
-.duel-go { width: 100%; }
-
-/* 라운드 결과 */
-#duel-result { display: none; }
-body.duel-on #duel-result { display: block; margin: 10px 0 4px; }
-body.duel-on #r-score, body.duel-on #r-comment, body.duel-on #s-result tr:has(#r-guess) { display: none; }
-.duel-table { width: 100%; margin: 0; }
-.duel-table th { text-align: left; }
-.duel-table tr.p0 th { color: var(--p0); }
-.duel-table tr.p1 th { color: var(--p1); }
-.duel-table tr.won { background: var(--mark); }
-.duel-table em { font-style: normal; font-size: 12px; padding: 1px 6px; margin-left: 4px; background: var(--ink); color: var(--paper); }
-.duel-verdict { font-size: 18px; margin: 12px 0 4px; }
-.duel-verdict small, .duel-sum { color: var(--muted); font-size: 14px; }
-.duel-sum { margin: 0 0 14px; }
-.duel-sum span { font-weight: 600; }
-
-/* 최종 결과 */
-body.duel-on #f-board { display: none; }
-body.duel-on #f-max { font-size: 18px; font-weight: 600; color: var(--ink); }
-body.duel-on #f-max small { font-weight: 400; color: var(--muted); }
-#f-table td.won { background: var(--mark); }
-#f-table td small { color: var(--muted); }
-#f-table td small.apt { display: block; color: var(--muted); font-size: 12px; }
+/* 최종 비교 */
+#duel-final { margin: 6px 0 14px; }
+.duel-winner { font-size: 30px; font-weight: 700; margin: 4px 0; }
+.duel-sum { margin: 0 0 12px; font-weight: 600; }
+.duel-wait { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.duel-table { width: 100%; }
+.duel-table td small { color: var(--muted); font-size: 12px; }
+.duel-table td.won { background: var(--mark); }
+.duel-btns { justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+body.duel-direct #f-total, body.duel-direct #f-max { display: none; }

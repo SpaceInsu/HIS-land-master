@@ -1,178 +1,209 @@
-// ===== 2인 대결 모드 (한 폰으로 번갈아 하기) =====
-// 라운드마다 1번 선수가 가격을 찍고 → 폰 넘기기 화면 → 2번 선수가 찍으면
-// 정답과 두 사람 점수를 함께 공개합니다. 마지막에 승자를 보여 줍니다.
-// 게임 스크립트(index.html)는 window.GAME 으로 상태·채점만 빌려 주고, 나머지는 이 파일이 처리합니다.
-// 대결 점수는 순위표에 올리지 않습니다(혼자 하기 점수만 기록).
+// ===== 2인 대결 모드 (각자 폰, 같은 문제) =====
+// 1) 한 사람이 '대결 만들기' → 문제 5개를 담은 대결 링크가 생김 → 카톡 등으로 친구에게 보냄
+// 2) 친구가 링크를 열면 똑같은 문제가 나옴. 둘이 각자 폰으로 풂
+// 3) 끝나면 '내 결과 보내기' 링크를 서로 주고받으면 두 사람 점수가 나란히 비교됨
+// 서버 없이 링크 안에 문제와 결과를 담습니다(정답 가격은 알아보기 어렵게 뒤섞어 둠).
+// 게임 스크립트(index.html)는 window.GAME 으로 상태·채점·시작 함수만 빌려 줍니다.
 (() => {
   const G = window.GAME;
   if (!G) return;
   const $ = s => document.querySelector(s);
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const validName = n => n.length >= 1 && n.length <= 12 && !/[<>=+@]/.test(n);
-  const LS_MODE = 'hisMode', LS_P2 = 'hisNick2';
-  const D = { active: false, names: ['', ''], turn: 0, guessA: null, totals: [0, 0], wins: [0, 0], log: [] };
+  const LS_MODE = 'hisMode', LS_RES = 'hisDuel:';
+  const KEEP = ['name', 'region', 'sido', 'sgg', 'dong', 'area', 'floor', 'built', 'builtNote', 'date', 'ym', 'price', 'lat', 'lng',
+    'households', 'hhNote', 'real', 'kb', 'kbAvg', 'sqm'];
+  const D = { active: false, pool: null, id: null, code: null, vs: null, incoming: false };
   window.DUEL = D;
 
-  // --- 시작 화면: 혼자 / 둘이 대결 고르기 + 2번 선수 이름 칸 ---
+  // ---------- 링크 안에 담기 (압축 + 뒤섞기 + 주소용 글자) ----------
+  const KEY = [104, 105, 115, 108, 97, 110, 100];
+  const mix = u8 => u8.map((b, i) => b ^ KEY[i % KEY.length]);
+  const b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+  const canZip = typeof CompressionStream === 'function';
+  async function pack(obj) {
+    const u8 = new TextEncoder().encode(JSON.stringify(obj));
+    if (canZip) return 'z' + b64(mix(await pipe(u8, new CompressionStream('deflate-raw'))));
+    return 'p' + b64(mix(u8));
+  }
+  async function unpack(s) {
+    const u8 = mix(unb64(s.slice(1)));
+    const raw = s[0] === 'z' ? await pipe(u8, new DecompressionStream('deflate-raw')) : u8;
+    return JSON.parse(new TextDecoder().decode(raw));
+  }
+  // 같은 대결인지 알아보는 짧은 이름표(대결 코드)
+  const idOf = code => { let h = 2166136261; for (let i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(-6); };
+  const base = () => location.origin + location.pathname;
+  const myName = () => (($('#nick-input') && $('#nick-input').value.trim()) || localStorage.getItem('hisNick') || '나');
+  const duelLink = () => `${base()}?d=${D.code}`;
+  const resultLink = r => `${base()}?d=${D.code}&r=${encodeURIComponent(r.name)}~${r.g.map(g => Math.round(g / 100).toString(36)).join('.')}`;
+  const parseResult = s => { const [n, g] = String(s || '').split('~'); return n && g ? { name: n, g: g.split('.').map(x => parseInt(x, 36) * 100) } : null; };
+  const saved = id => { try { return JSON.parse(localStorage.getItem(LS_RES + id) || 'null'); } catch (e) { return null; } };
+
+  // ---------- 시작 화면 ----------
   const startCard = $('#s-start .card');
   const nick = $('#s-start .nick');            // scoreboard.js가 만든 닉네임 칸
+  const startBtn = $('#btn-start');
+  const regions = $('#s-start .regions');
   const mode = document.createElement('fieldset');
   mode.className = 'regions duel-mode';
   mode.innerHTML = `<legend>게임 방식</legend>
     <label><input type="radio" name="mode" value="solo"><span>혼자 하기</span></label>
-    <label><input type="radio" name="mode" value="duel"><span>둘이 대결</span></label>`;
-  startCard.insertBefore(mode, nick || $('#s-start .regions'));
-  const p2 = document.createElement('div');
-  p2.className = 'nick duel-p2';
-  p2.innerHTML = `<label for="nick2-input">2번 선수 닉네임</label>
-    <input id="nick2-input" maxlength="12" placeholder="함께 할 친구 이름">`;
-  (nick || mode).insertAdjacentElement('afterend', p2);
-  const p2in = p2.querySelector('input');
-  p2in.value = localStorage.getItem(LS_P2) || '';
-  const nickLabel = nick && nick.querySelector('label');
+    <label><input type="radio" name="mode" value="duel"><span>친구와 대결</span></label>`;
+  startCard.insertBefore(mode, nick || regions);
+  const help = document.createElement('p');
+  help.className = 'duel-help';
+  startBtn.insertAdjacentElement('beforebegin', help);
   const radios = [...mode.querySelectorAll('input')];
-  const startBtn = $('#btn-start');
+  function label() {
+    if (D.incoming) { startBtn.textContent = '대결 시작'; return; }
+    startBtn.textContent = D.active ? '대결 만들기' : '게임 시작';
+  }
   function setMode(m) {
     D.active = m === 'duel';
     radios.forEach(r => r.checked = r.value === m);
-    p2.hidden = !D.active;
-    if (nickLabel) nickLabel.textContent = D.active ? '1번 선수 닉네임' : '닉네임';
-    startBtn.textContent = D.active ? '대결 시작' : '게임 시작';
     document.body.classList.toggle('duel-on', D.active);
-    try { localStorage.setItem(LS_MODE, m); } catch (e) {}
+    help.hidden = !D.active || D.incoming;
+    help.innerHTML = `문제 ${G.rounds()}개가 담긴 <b>대결 링크</b>가 만들어져요. 카톡으로 친구에게 보내고 각자 폰으로 풀어요.`;
+    label();
+    try { if (!D.incoming) localStorage.setItem(LS_MODE, m); } catch (e) {}
   }
   radios.forEach(r => r.addEventListener('change', () => { setMode(r.value); $('#region-msg').textContent = ''; }));
-  setMode(localStorage.getItem(LS_MODE) === 'duel' ? 'duel' : 'solo');
-  // 게임 스크립트가 버튼 글씨를 '문제 만드는 중…' → '게임 시작'으로 되돌리므로 대결이면 다시 고쳐 씀
-  new MutationObserver(() => { if (D.active && startBtn.textContent === '게임 시작') startBtn.textContent = '대결 시작'; })
+  // 게임 스크립트가 버튼 글씨를 '문제 만드는 중…' → '게임 시작'으로 되돌리므로 다시 고쳐 씀
+  new MutationObserver(() => { if (startBtn.textContent === '게임 시작' && (D.active || D.incoming)) label(); })
     .observe(startBtn, { childList: true, characterData: true, subtree: true });
 
-  // 시작 전 확인: 2번 선수 이름
+  // 받은 대결 링크 안내
+  const invite = document.createElement('div');
+  invite.className = 'duel-invite'; invite.hidden = true;
+  startCard.insertBefore(invite, mode);
+
+  // 시작 버튼: 받은 대결이면 그 문제로 시작 (닉네임 확인은 scoreboard.js가 먼저 함)
   startBtn.addEventListener('click', e => {
-    if (!D.active) return;
-    const n2 = p2in.value.trim();
-    const n1 = (nick && nick.querySelector('input').value.trim()) || '1번';
-    if (!validName(n2) || n2 === n1) {
-      e.stopImmediatePropagation();
-      $('#region-msg').textContent = n2 === n1 && n2 ? '두 선수 닉네임을 다르게 적어 주세요.' : '2번 선수 닉네임을 적어 주세요. (기호 < > = + @ 제외)';
-      p2in.focus(); return;
-    }
-    localStorage.setItem(LS_P2, n2);
+    if (!D.incoming) return;
+    e.stopImmediatePropagation();
+    D.started = true;
+    G.startWith(D.pool.map(q => ({ ...q })));
   }, true);
-  // 새 판 시작(시작·다시 하기)마다 대결 기록 초기화
-  const reset = () => {
-    if (!D.active) return;
-    D.names = [(nick && nick.querySelector('input').value.trim()) || '1번', p2in.value.trim() || '2번'];
-    D.turn = 0; D.guessA = null; D.totals = [0, 0]; D.wins = [0, 0]; D.log = [];
-    banner();
-  };
-  startBtn.addEventListener('click', reset, true);
-  $('#btn-again').addEventListener('click', reset, true);
+  // '다시 하기'는 대결이 아닌 새 판(대결 모드면 새 대결 만들기)
+  $('#btn-again').addEventListener('click', () => {
+    document.body.classList.remove('duel-direct');
+    if (D.incoming) { D.incoming = false; D.code = null; D.vs = null; history.replaceState(null, '', base()); }
+  }, true);
 
-  // --- 라운드 화면: 누구 차례인지 띠 ---
-  const bar = document.createElement('div');
-  bar.className = 'duel-bar';
-  bar.setAttribute('aria-live', 'polite');
-  const roundScreen = $('#s-round');
-  roundScreen.insertBefore(bar, roundScreen.querySelector('.grid'));
-  function banner() {
-    const [a, b] = D.names;
-    bar.innerHTML = `<span class="who p${D.turn}"><b>${esc(D.names[D.turn])}</b> 차례</span>
-      <span class="sc"><span class="p0">${esc(a)} ${D.totals[0].toLocaleString()}</span> : <span class="p1">${esc(b)} ${D.totals[1].toLocaleString()}</span></span>`;
+  // ---------- 대결 만들기: 첫 라운드가 그려질 때 문제를 링크로 ----------
+  const label0 = $('#round-label');
+  if (label0) new MutationObserver(async () => {
+    const st = G.state;
+    if (!D.active || D.incoming || !st || st.i !== 0 || st.pool === D.made) return;
+    D.made = st.pool;
+    D.pool = st.pool.map(q => Object.fromEntries(KEEP.filter(k => q[k] !== undefined && q[k] !== null).map(k => [k, q[k]])));
+    D.code = await pack(D.pool); D.id = idOf(D.code); D.vs = null; D.started = true;
+    openShare('대결 링크가 만들어졌어요', `이 링크를 친구에게 보내 주세요. 친구도 똑같은 아파트 ${D.pool.length}채를 풀게 돼요. 끝나면 서로 결과 링크를 주고받으면 점수가 나란히 비교돼요.`, duelLink(), '친구에게 링크 보내기', '바로 시작하기');
+  }).observe(label0, { childList: true, characterData: true, subtree: true });
+
+  // ---------- 링크 보내기 창 ----------
+  const share = document.createElement('div');
+  share.className = 'modal duel-share';
+  share.setAttribute('role', 'dialog'); share.setAttribute('aria-modal', 'true'); share.setAttribute('aria-label', '링크 보내기');
+  share.innerHTML = `<div class="modal-box duel-share-box">
+      <p class="duel-code"></p><h3 class="duel-share-title"></h3><p class="duel-share-msg"></p>
+      <button type="button" class="duel-send"></button>
+      <p class="duel-copied" aria-live="polite"></p>
+      <button type="button" class="ghost duel-close"></button></div>`;
+  document.body.appendChild(share);
+  let shareUrl = '';
+  function openShare(title, msg, url, sendText, closeText) {
+    shareUrl = url;
+    share.querySelector('.duel-code').textContent = `대결 코드 ${D.id}`;
+    share.querySelector('.duel-share-title').textContent = title;
+    share.querySelector('.duel-share-msg').textContent = msg;
+    share.querySelector('.duel-send').textContent = sendText;
+    share.querySelector('.duel-close').textContent = closeText;
+    share.querySelector('.duel-copied').textContent = '';
+    share.classList.add('on');
   }
-  // 새 라운드가 그려지면(라운드 글씨가 바뀌면) 1번 선수 차례로
-  const label = $('#round-label');
-  D.startGuess = 50000;
-  if (label) new MutationObserver(() => {
-    if (!D.active) return;
-    D.turn = 0; D.guessA = null; banner();
-    setTimeout(() => { D.startGuess = +$('#guess-num').value || D.startGuess; });  // 라운드 시작 가격 기억
-  })
-    .observe(label, { childList: true, characterData: true, subtree: true });
-
-  // --- 폰 넘기기 화면 ---
-  const pass = document.createElement('div');
-  pass.className = 'modal duel-pass';
-  pass.setAttribute('role', 'dialog'); pass.setAttribute('aria-modal', 'true'); pass.setAttribute('aria-label', '폰 넘기기');
-  pass.innerHTML = `<div class="modal-box duel-pass-box">
-      <p class="duel-lock" aria-hidden="true">🤫</p>
-      <p class="duel-pass-msg"></p>
-      <button type="button" class="duel-go"></button></div>`;
-  document.body.appendChild(pass);
-  pass.querySelector('.duel-go').addEventListener('click', () => {
-    pass.classList.remove('on');
-    D.turn = 1; banner();
-    window.scrollTo(0, 0);
+  share.querySelector('.duel-close').addEventListener('click', () => share.classList.remove('on'));
+  share.querySelector('.duel-send').addEventListener('click', async () => {
+    const text = `집값 관상가 대결! 같은 아파트 ${D.pool.length}채, 누가 시세를 더 잘 맞히나 (코드 ${D.id})`;
+    if (navigator.share) {
+      try { await navigator.share({ title: '집값 관상가 대결', text, url: shareUrl }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(`${text}\n${shareUrl}`); share.querySelector('.duel-copied').textContent = '링크를 복사했어요. 카톡 대화창에 붙여 넣어 주세요.'; }
+    catch (e) { window.prompt('이 링크를 복사해 친구에게 보내 주세요', shareUrl); }
   });
 
-  // --- 제출 가로채기 ---
-  $('#btn-submit').addEventListener('click', e => {
-    if (!D.active) return;
-    e.stopImmediatePropagation();
-    const g = +$('#guess-num').value;
-    if (D.turn === 0) {
-      D.guessA = g;
-      G.setGuess(D.startGuess);              // 1번 선수 답이 보이지 않게 슬라이더 되돌리기
-      pass.querySelector('.duel-pass-msg').innerHTML = `<b>${esc(D.names[0])}</b> 님 답을 몰래 적어 뒀어요.<br>이제 폰을 <b>${esc(D.names[1])}</b> 님에게 넘겨 주세요.`;
-      pass.querySelector('.duel-go').textContent = `${D.names[1]} 차례 시작`;
-      pass.classList.add('on');
+  // ---------- 끝: 내 결과 저장 + 비교 ----------
+  const box = document.createElement('div');
+  box.id = 'duel-final'; box.hidden = true;
+  $('#f-max').insertAdjacentElement('afterend', box);
+  window.addEventListener('game:finish', () => {
+    const st = G.state;
+    if (!D.code || !D.started || !st || st.log.length !== D.pool.length) { box.hidden = true; return; }
+    D.started = false;
+    const me = { name: myName(), g: st.log.map(r => r.g), at: Date.now() };
+    try { localStorage.setItem(LS_RES + D.id, JSON.stringify(me)); } catch (e) {}
+    renderCompare(me, D.vs);
+  });
+
+  function renderCompare(me, vs) {
+    const pool = D.pool;
+    const sc = r => r.g.map((g, k) => G.scoreOf(g, pool[k].price));
+    const a = sc(me), b = vs ? sc(vs) : null;
+    const tA = a.reduce((x, y) => x + y, 0), tB = b ? b.reduce((x, y) => x + y, 0) : 0;
+    let head;
+    if (!b) head = `<p class="duel-wait">대결 코드 <b>${D.id}</b> · 친구 결과를 기다리는 중이에요.<br>아래 버튼으로 내 결과를 보내면 친구 화면에서 바로 비교돼요.</p>`;
+    else {
+      const w = tA === tB ? -1 : tA > tB ? 0 : 1;
+      head = `<p class="duel-winner">${w < 0 ? '🤝 무승부' : `🏆 <span class="p${w}">${esc(w ? vs.name : me.name)}</span> 승리`}</p>
+        <p class="duel-sum"><span class="p0">${esc(me.name)} ${tA.toLocaleString()}점</span> : <span class="p1">${esc(vs.name)} ${tB.toLocaleString()}점</span></p>`;
+    }
+    const rows = pool.map((q, k) => {
+      const win = b ? (a[k] === b[k] ? -1 : a[k] > b[k] ? 0 : 1) : -1;
+      return `<tr><td>${k + 1}</td><td>${esc(q.name)}<br><small>${esc(String(q.region || '').split(' ').slice(-2).join(' '))}</small></td><td class="num">${G.won(q.price)}</td>
+        <td class="num${win === 0 ? ' won' : ''}">${G.won(me.g[k])}<br><small>${a[k].toLocaleString()}점</small></td>
+        ${b ? `<td class="num${win === 1 ? ' won' : ''}">${G.won(vs.g[k])}<br><small>${b[k].toLocaleString()}점</small></td>` : ''}</tr>`;
+    }).join('');
+    box.innerHTML = `${head}
+      <table class="duel-table"><tr><th>#</th><th>아파트</th><th class="num">실제</th><th class="num p0">${esc(me.name)}</th>${b ? `<th class="num p1">${esc(vs.name)}</th>` : ''}</tr>${rows}</table>
+      <div class="row duel-btns"><button type="button" class="duel-mine">${b ? '친구에게 내 결과 보내기' : '내 결과 보내기'}</button>
+      <button type="button" class="ghost duel-again">대결 링크 다시 보내기</button></div>`;
+    box.hidden = false;
+    box.querySelector('.duel-mine').addEventListener('click', () => openShare('내 결과 보내기', '이 링크를 받은 친구는 (아직 안 풀었다면 같은 문제를 풀고 나서) 두 사람 점수를 나란히 보게 돼요.', resultLink(me), '결과 링크 보내기', '닫기'));
+    box.querySelector('.duel-again').addEventListener('click', () => openShare('대결 링크', '아직 안 푼 친구에게 이 링크를 보내 주세요.', duelLink(), '친구에게 링크 보내기', '닫기'));
+  }
+
+  // ---------- 주소에 대결 링크가 있으면 ----------
+  (async () => {
+    const p = new URLSearchParams(location.search);
+    const code = p.get('d');
+    if (!code) { setMode(localStorage.getItem(LS_MODE) === 'duel' ? 'duel' : 'solo'); return; }
+    try { D.pool = await unpack(code); } catch (e) { D.pool = null; }
+    if (!Array.isArray(D.pool) || !D.pool.length) {
+      setMode('duel');
+      $('#region-msg').textContent = '대결 링크가 깨졌어요. 친구에게 다시 보내 달라고 해 주세요.';
       return;
     }
-    reveal(D.guessA, g);
-  }, true);
-
-  function reveal(gA, gB) {
-    const st = G.state, q = st.pool[st.i];
-    const sA = G.scoreOf(gA, q.price), sB = G.scoreOf(gB, q.price);
-    D.totals[0] += sA; D.totals[1] += sB;
-    const win = sA === sB ? -1 : sA > sB ? 0 : 1;
-    if (win >= 0) D.wins[win]++;
-    D.log.push({ q, g: [gA, gB], s: [sA, sB], win });
-    $('#r-name').textContent = q.name;
-    $('#r-addr').textContent = [q.region, q.area ? `${q.area}㎡` : '', q.floor ? `${q.floor}층` : '', q.date ? `${q.date} 거래` : (q.ym || '')].filter(Boolean).join(' · ');
-    $('#r-actual').textContent = G.won(q.price) + (q.real ? ' (실거래가)' : '');
-    let box = $('#duel-result');
-    if (!box) {
-      box = document.createElement('div'); box.id = 'duel-result';
-      $('#r-score').insertAdjacentElement('beforebegin', box);
+    D.code = code; D.id = idOf(code); D.incoming = true; D.vs = parseResult(p.get('r'));
+    setMode('duel');
+    if (regions) regions.hidden = true;
+    ['#rounds-note', '#big-only-wrap'].forEach(sel => { const el = $(sel); if (el) el.hidden = true; });
+    mode.hidden = true;
+    invite.hidden = false;
+    invite.innerHTML = `<p class="duel-code">대결 코드 ${D.id}</p>
+      <p>${D.vs ? `<b class="p1">${esc(D.vs.name)}</b> 님이 결과를 보냈어요. ` : '친구가 대결을 신청했어요. '}같은 아파트 ${D.pool.length}채로 겨뤄요.</p>
+      <a class="duel-leave" href="${esc(base())}">대결 말고 혼자 하기</a>`;
+    // 이미 이 대결을 풀었으면 바로 비교 화면
+    const mine = saved(D.id);
+    if (mine) {
+      $('#s-final h2').textContent = '대결 결과';
+      document.body.classList.add('duel-direct');
+      $('#f-max').textContent = '';
+      $('#f-table').innerHTML = '';
+      const fb = $('#f-board'); if (fb) fb.hidden = true;
+      renderCompare(mine, D.vs);
+      G.show('s-final');
     }
-    const row = k => `<tr class="p${k}${win === k ? ' won' : ''}"><th>${esc(D.names[k])}${win === k ? ' <em>승</em>' : ''}</th>
-      <td class="num">${G.won(D.log.at(-1).g[k])}</td><td class="num">+${D.log.at(-1).s[k].toLocaleString()}점</td></tr>`;
-    const diff = Math.abs(sA - sB);
-    box.innerHTML = `<table class="duel-table">${row(0)}${row(1)}</table>
-      <p class="duel-verdict">${win < 0 ? '🤝 무승부!' : `🏆 <b>${esc(D.names[win])}</b> 님 라운드 승리 <small>(${diff.toLocaleString()}점 차)</small>`}</p>
-      <p class="duel-sum">누적 <span class="p0">${esc(D.names[0])} ${D.totals[0].toLocaleString()}점</span> : <span class="p1">${esc(D.names[1])} ${D.totals[1].toLocaleString()}점</span></p>`;
-    const last = st.i + 1 >= G.rounds();
-    $('#btn-next').textContent = last ? '최종 승자 보기' : `다음 라운드 (${D.names[0]} 먼저)`;
-    G.show('s-result');
-    window.scrollTo(0, 0);
-  }
-
-  // --- 마지막 라운드 뒤: 대결 결과 화면 ---
-  $('#btn-next').addEventListener('click', e => {
-    if (!D.active) return;
-    const st = G.state;
-    if (st.i + 1 < G.rounds()) return;      // 다음 라운드는 게임 스크립트가 진행
-    e.stopImmediatePropagation();
-    st.i++;
-    finish();
-  }, true);
-
-  const fTitle = $('#s-final h2'), fMax = $('#f-max');
-  const solo = { title: fTitle.textContent, max: fMax.textContent };
-  function finish() {
-    const [a, b] = D.names, [tA, tB] = D.totals;
-    const w = tA === tB ? -1 : tA > tB ? 0 : 1;
-    fTitle.textContent = '대결 결과';
-    $('#f-total').innerHTML = w < 0 ? '🤝 무승부' : `🏆 <span class="p${w}">${esc(D.names[w])}</span> 승리`;
-    fMax.innerHTML = `<span class="p0">${esc(a)} ${tA.toLocaleString()}점</span> : <span class="p1">${esc(b)} ${tB.toLocaleString()}점</span>
-      <br><small>라운드 승수 ${D.wins[0]} : ${D.wins[1]}</small>`;
-    $('#f-table').innerHTML = `<tr><th>#</th><th>지역</th><th class="num">실제</th><th class="num p0">${esc(a)}</th><th class="num p1">${esc(b)}</th></tr>` +
-      D.log.map((r, k) => `<tr><td>${k + 1}</td><td>${esc(String(r.q.region).split(' ').slice(-2).join(' '))}</td><td class="num">${G.won(r.q.price)}</td>` +
-        [0, 1].map(p => `<td class="num${r.win === p ? ' won' : ''}">${G.won(r.g[p])}<br><small>${r.s[p].toLocaleString()}점</small></td>`).join('') + '</tr>').join('');
-    G.show('s-final');
-    window.scrollTo(0, 0);
-  }
-  // 혼자 하기로 끝나면 원래 글씨로 되돌림
-  window.addEventListener('game:finish', () => { fTitle.textContent = solo.title; fMax.textContent = solo.max; });
+  })();
 })();
