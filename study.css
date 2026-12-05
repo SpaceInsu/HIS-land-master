@@ -68,10 +68,17 @@
 #kakaomap .pin.empty { width: 10px; height: 10px; padding: 0; border-radius: 50%; border-color: #8a826f; box-shadow: none; }
 #kakaomap .pin.empty span { display: none; }
 #kakaomap .pin.sel { outline: 3px solid var(--mark); box-shadow: 0 0 0 5px var(--ink); z-index: 9; }
-.far #kakaomap .pin { width: 14px; height: 14px; padding: 0; border-radius: 50%; box-shadow: none; }
+.far #kakaomap .pin { width: calc(9px + var(--z, .5) * 17px); height: calc(9px + var(--z, .5) * 17px); padding: 0; border-radius: 50%; box-shadow: none; }
 .far #kakaomap .pin span { display: none; }
-.far #kakaomap .pin.empty { width: 7px; height: 7px; }
-.far #kakaomap .pin.sel { width: 20px; height: 20px; }
+.far #kakaomap .pin.empty { width: calc(5px + var(--z, .5) * 9px); height: calc(5px + var(--z, .5) * 9px); }
+.far #kakaomap .pin.sel { outline-offset: 1px; }
+/* 가까이서(가격표)도 넓은 평수일수록 글씨·꼬리표가 조금 큼 */
+#kakaomap .pin:not(.empty) { font-size: calc(10.5px + var(--z, .5) * 4px); padding: calc(1px + var(--z, .5) * 2px) calc(4px + var(--z, .5) * 4px); }
+#kakaomap .pin.empty { width: calc(6px + var(--z, .5) * 8px); height: calc(6px + var(--z, .5) * 8px); }
+.far #kakaomap .pin:not(.empty) { padding: 0; }
+.lg-size { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--muted); font-weight: 500; }
+.lg-size span { display: inline-block; width: calc(7px + var(--z) * 13px); height: calc(7px + var(--z) * 13px); border-radius: 50%; border: 1.5px solid var(--ink); background: #f07e68; flex: none; }
+.lg-size span:last-of-type { margin-right: 4px; }
 
 /* 펼쳐보기 카드 */
 .detail { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; padding: 18px; }
@@ -140,3 +147,5 @@ table.rank .dot { flex: none; display: inline-block; width: 10px; height: 10px; 
   .chip { font-size: 13px; padding: 5px 8px; }
   table.rank td:nth-child(3), table.rank th:nth-child(3) { display: none; }
 }
+/* 지도 안 꼬리표가 범례 위로 올라오지 않게: 지도를 한 층으로 묶음 */
+.study-map #kakaomap { z-index: 0; }
