@@ -504,3 +504,77 @@ header h1 a.home:focus-visible { outline: 3px solid var(--mark); outline-offset:
 .tabs a:hover:not([aria-current]) { background: #2d2b27; }
 
 @media (max-width: 800px) { .tabs a { padding: 6px 10px; font-size: 14px; } }
+
+/* ---------- 2026-12-05 친구 피드백 ---------- */
+/* 휴대폰에서 아래로 당겨도 새로고침되지 않게 (끝에 닿아도 페이지가 튕기지 않음) */
+html, body { overscroll-behavior-y: none; }
+
+/* 머리줄: [로고] ······ [의견 보내기] [게임|공부하기] — 한 줄에 가지런히 */
+header { flex-wrap: nowrap; gap: 10px; min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+header h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header .head-right { margin-left: auto; flex: 0 0 auto; }
+header .tabs { margin-left: 0; flex: 0 0 auto; }
+.tabs a { white-space: nowrap; padding: 6px 12px; }
+.badge { display: none; }
+@media (max-width: 800px) {
+  header { gap: 8px; padding: 8px 10px; }
+  header h1 { font-size: 20px; }
+  .tabs a { padding: 5px 8px; font-size: 13px; }
+  .fb-open { height: 30px; min-height: 30px; padding: 0 8px; font-size: 12px; }
+}
+
+/* 위아래 여백 줄이기 (스크롤 덜 하게) */
+main { padding-top: 8px; padding-bottom: 20px; }
+.card { padding: 14px 16px; }
+h2 { margin: 2px 0 6px; }
+h3 { margin: 10px 0 4px; font-size: 16px; }
+button { min-height: 40px; padding: 8px 18px; }
+.hints div { padding: 5px 2px; }
+.hints div.sec { margin-top: 6px; padding: 4px 8px 3px; }
+.price { height: 52px; }
+input[type=range] { margin-top: 0; }
+.ticks { height: 24px; }
+.row { margin-top: 6px; }
+.topbar { margin-bottom: 6px; padding-bottom: 4px; }
+.big { margin: 4px 0; }
+#s-start .card { padding: 22px 20px 16px; margin-top: 24px !important; }
+#s-start h2 { margin-bottom: 8px; }
+.nick { margin-bottom: 10px; gap: 4px; }
+.regions { margin: 2px 0 4px; }
+.regions legend { margin-bottom: 4px; }
+.regions span { height: 34px; }
+.rounds-note, #s-start .card > p.rounds-note { margin: 4px 0 10px; }
+#s-start .board-open { margin-top: 10px; }
+#s-start .note { margin: 12px 0 0; }
+#s-result .card, #s-final .card { margin-top: 10px !important; }
+table th, table td { padding-top: 6px; padding-bottom: 6px; }
+@media (max-width: 800px) {
+  .card { padding: 12px; }
+  #s-start .card { padding: 18px 14px 14px; }
+  .price { height: 48px; font-size: 34px; }
+  .grid { gap: 12px; }
+  #mapbox { height: 260px !important; }
+}
+
+/* 300세대 이상만 */
+.big-only { display: inline-flex; align-items: center; gap: 8px; margin: 6px auto 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+.big-only input { width: 18px; height: 18px; accent-color: var(--stamp); margin: 0; }
+.big-only small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.big-only.off { color: var(--muted); cursor: default; }
+
+/* 가격 슬라이더 돋보기 (길게 누르기) */
+#guess-range { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.zoom-tip { margin: -4px 0 2px; text-align: center; font-size: 11px; color: var(--muted); }
+.zoom-tip .on { display: none; }
+.card.zoom .zoom-tip .off { display: none; }
+.card.zoom .zoom-tip .on { display: inline; color: var(--stamp); font-weight: 700; }
+.card.zoom #guess-text { color: var(--stamp); }
+.card.zoom input[type=range] { --th: 30px; background-image: linear-gradient(var(--stamp), var(--stamp)), repeating-linear-gradient(90deg, #a59c8b 0 1px, transparent 1px 8px); background-size: calc((100% - var(--th)) * var(--p) / 100%) 4px, calc(100% - var(--th)) 10px; }
+.card.zoom .ticks { opacity: .25; }
+/* 매물 정보 줄: 작은 설명을 같은 줄에 붙여 줄 높이 절반으로 */
+:root { --ctl-h: 42px; --row-h: 0px; }
+.hints div { min-height: 0; padding: 5px 2px; align-items: baseline; line-height: 1.4; }
+.hints div.name { padding: 6px 2px 5px; }
+.hints div.area { padding-top: 3px; padding-bottom: 3px; }
+.hints small { display: inline; margin: 0 0 0 4px; }
+.hints div.area span:last-child { font-size: 20px; }

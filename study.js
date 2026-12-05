@@ -274,7 +274,7 @@ function renderDetail(i) {
     <div class="hints">
       <div><span>주소</span><span>${esc(c.d)} ${esc(c.j)}</span></div>
       <div><span>준공</span><span>${c.b ? `${c.b}년 <small>${age}년차</small>` : '-'}</span></div>
-      <div><span>세대수</span>${c.h ? `<span>${c.h.toLocaleString()}세대${c.dc ? ` <small>${c.dc}개 동</small>` : ''}</span>` : `<span class="soon">${S.data.c.some(x => x.h) ? '정보 없음 <small>단지 정보에서 못 찾음</small>' : '준비 중 <small>단지 정보 받는 중</small>'}</span>`}</div>
+      <div><span>세대수</span>${c.h ? `<span>${c.h.toLocaleString()}세대${c.dc || c.tf ? ` <small>${[c.dc ? c.dc + '개 동' : '', c.tf ? '최고 ' + c.tf + '층' : ''].filter(Boolean).join(' · ')}</small>` : ''}</span>` : `<span class="soon">${S.data.c.some(x => x.h) ? '정보 없음 <small>단지 정보에서 못 찾음</small>' : '준비 중 <small>단지 정보 받는 중</small>'}</span>`}</div>
       <div class="sec">평수별 거래 <small>(최근 6개월)</small></div>
     </div>
     <table class="types"><thead><tr><th>전용</th><th class="num">가운데값</th><th class="num">최근 거래</th><th class="num">건수</th></tr></thead><tbody>${rows}</tbody></table>
