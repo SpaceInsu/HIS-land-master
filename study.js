@@ -18,14 +18,25 @@ const BANDS = [
   { id: 'b135', label: '125㎡ 이상', sub: '대형', min: 125, max: 1e9 },
   { id: 'all', label: '전체', sub: '평당가로', min: 0, max: 1e9, perPy: true },
 ];
-// 색: 인주 빨강 한 가지 색으로 연한 → 진한 (진할수록 비쌈). 6단계, 색약 검사기 통과
-const COLORS = ['#ec9d86', '#e07a5f', '#d0583c', '#b83a20', '#8c2613', '#5c170a'];
+// 색: 싼 곳 파랑 → 하늘 → 초록 → 노랑 → 주황 → 비싼 곳 자홍 (온도처럼, 눈에 잘 띄게). 6단계, 색약 검사기 통과
+// (사용자 요청 2026-12-05: 갈색~분홍이 잘 안 보임)
+const COLORS = ['#2b5fd9', '#1aa0c4', '#2aa85a', '#dfae00', '#f0620a', '#b5004a'];
+const INK_ON = [1, 0, 0, 0, 0, 1]; // 1이면 흰 글씨
 const FIXED = { price: [30000, 50000, 70000, 100000, 150000], perPy: [1500, 2500, 4000, 6000, 9000] };
 
-const S = { index: null, sido: '서울', sgg: null, band: 'b84', scale: 'rank', showEmpty: true,
+// picks: 고른 시군구들 ["서울|강남구", "경기|성남시 분당구", ...] (여러 시도에 걸쳐도 됨)
+const S = { index: null, sido: '서울', picks: [], band: 'b84', scale: 'rank', showEmpty: true,
   data: null, list: [], breaks: [], selected: null, token: 0 };
-try { Object.assign(S, JSON.parse(localStorage.getItem('studyPrefs') || '{}'), { data: null, list: [], selected: null, token: 0 }); } catch (e) {}
-const savePrefs = () => { try { localStorage.setItem('studyPrefs', JSON.stringify({ sido: S.sido, sgg: S.sgg, band: S.band, scale: S.scale, showEmpty: S.showEmpty })); } catch (e) {} };
+try {
+  const saved = JSON.parse(localStorage.getItem('studyPrefs') || '{}');
+  if (!Array.isArray(saved.picks) && saved.sgg) saved.picks = [`${saved.sido}|${saved.sgg}`]; // 예전 한 곳 선택 기억 옮기기
+  delete saved.sgg;
+  Object.assign(S, saved, { data: null, list: [], selected: null, token: 0 });
+} catch (e) {}
+const savePrefs = () => { try { localStorage.setItem('studyPrefs', JSON.stringify({ sido: S.sido, picks: S.picks, band: S.band, scale: S.scale, showEmpty: S.showEmpty })); } catch (e) {} };
+const pickName = k => k.split('|')[1];
+// 제목용 이름: 1곳이면 그 이름, 여러 곳이면 "강남구 외 2곳"
+const areaLabel = () => S.picks.length <= 1 ? (S.picks[0] ? pickName(S.picks[0]) : '') : `${pickName(S.picks[0])} 외 ${S.picks.length - 1}곳`;
 
 // ---------- 숫자 모양 ----------
 function won(man) {
@@ -63,7 +74,7 @@ let GEO = {};
 try { GEO = JSON.parse(localStorage.getItem('studyGeo') || '{}'); } catch (e) { GEO = {}; }
 let geoSaveTimer = null;
 const saveGeo = () => { clearTimeout(geoSaveTimer); geoSaveTimer = setTimeout(() => { try { localStorage.setItem('studyGeo', JSON.stringify(GEO)); } catch (e) {} }, 800); };
-const addrOf = c => `${S.data.sido} ${S.data.sgg} ${c.d} ${c.j}`.replace(/\s+/g, ' ').trim();
+const addrOf = c => `${c.sido} ${c.sgg} ${c.d} ${c.j}`.replace(/\s+/g, ' ').trim();
 function geocodeOne(c) {
   const addr = addrOf(c);
   if (addr in GEO) return Promise.resolve(GEO[addr]);
@@ -71,7 +82,7 @@ function geocodeOne(c) {
     new kakao.maps.services.Geocoder().addressSearch(addr, (d, st) => {
       if (st === kakao.maps.services.Status.OK && d[0]) { GEO[addr] = [+d[0].y, +d[0].x]; saveGeo(); return res(GEO[addr]); }
       // 주소로 못 찾으면 단지 이름으로 한 번 더
-      new kakao.maps.services.Places().keywordSearch(`${S.data.sgg} ${c.d.split(' ').pop()} ${c.n}`, (p, st2) => {
+      new kakao.maps.services.Places().keywordSearch(`${c.sgg} ${c.d.split(' ').pop()} ${c.n}`, (p, st2) => {
         const hit = st2 === kakao.maps.services.Status.OK && (p.find(x => /아파트/.test(x.category_name)) || p[0]);
         GEO[addr] = hit ? [+hit.y, +hit.x] : 0; saveGeo(); res(GEO[addr]);
       }, { size: 5 });
@@ -90,23 +101,44 @@ function fillSelects() {
   const sidos = [...new Set(S.index.regions.map(r => r.sido))];
   if (!sidos.includes(S.sido)) S.sido = sidos[0];
   $('sel-sido').innerHTML = sidos.map(s => `<option${s === S.sido ? ' selected' : ''}>${esc(s)}</option>`).join('');
-  const rs = S.index.regions.filter(r => r.sido === S.sido);
-  if (!rs.some(r => r.sgg === S.sgg)) S.sgg = (rs.slice().sort((a, b) => b.complexes - a.complexes)[0] || {}).sgg;
-  $('sel-sgg').innerHTML = rs.map(r => `<option value="${esc(r.sgg)}"${r.sgg === S.sgg ? ' selected' : ''}>${esc(r.sgg)} (${r.complexes})</option>`).join('');
+  S.picks = S.picks.filter(k => S.index.regions.some(r => `${r.sido}|${r.sgg}` === k));
+  if (!S.picks.length) {
+    const rs = S.index.regions.filter(r => r.sido === S.sido);
+    const big = rs.slice().sort((a, b) => b.complexes - a.complexes)[0];
+    if (big) S.picks = [`${big.sido}|${big.sgg}`];
+  }
+  renderSggChips();
 }
+// 시군구 단추: 눌러서 켜고 끄기 (여러 개 가능)
+function renderSggChips() {
+  const rs = S.index.regions.filter(r => r.sido === S.sido);
+  $('sggs').innerHTML = rs.map(r => {
+    const k = `${r.sido}|${r.sgg}`, on = S.picks.includes(k);
+    return `<button type="button" class="chip sm${on ? ' on' : ''}" aria-pressed="${on}" data-k="${esc(k)}">${esc(r.sgg)}<small>${r.complexes}</small></button>`;
+  }).join('');
+  const other = S.picks.filter(k => !k.startsWith(S.sido + '|'));
+  $('sgg-sum').innerHTML = `<b>${S.picks.length}곳</b> 골랐어요` +
+    (other.length ? ` <small>(다른 시도: ${other.map(k => esc(k.replace('|', ' '))).join(', ')})</small>` : '') +
+    (S.picks.length > 1 ? ` <button type="button" class="linkish" id="sgg-clear">하나만 남기기</button>` : '');
+}
+const FILES = {};
 async function loadRegion() {
-  const r = S.index.regions.find(x => x.sido === S.sido && x.sgg === S.sgg);
-  if (!r) return;
+  const regs = S.picks.map(k => S.index.regions.find(r => `${r.sido}|${r.sgg}` === k)).filter(Boolean);
+  if (!regs.length) return;
   const token = ++S.token;
-  $('meta').textContent = `${S.sido} ${S.sgg} 불러오는 중…`;
-  const d = await fetch('data/study/' + r.file.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' }).then(x => x.json());
+  $('meta').textContent = `${areaLabel()} 불러오는 중…`;
+  const ds = await Promise.all(regs.map(r => FILES[r.file] || (FILES[r.file] = fetch('data/study/' + r.file.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' }).then(x => x.json()))));
   if (token !== S.token) return;
-  S.data = d; S.selected = null;
-  S.list = d.c.map((c, i) => ({ c, i }));
-  const ms = d.months || [];
+  // 여러 시군구를 한 목록으로: 단지마다 시도·시군구를 붙여 둠
+  const cs = [];
+  ds.forEach(d => d.c.forEach(c => { c.sido = d.sido; c.sgg = d.sgg; cs.push(c); }));
+  const months = [...new Set(ds.flatMap(d => d.months || []))].sort().reverse();
+  S.data = { c: cs, months, updated: ds.map(d => d.updated).sort().pop(), multi: ds.length > 1 };
+  S.selected = null;
+  S.list = cs.map((c, i) => ({ c, i }));
   const ym = m => `${m.slice(2, 4)}.${m.slice(4)}`;
-  const trades = d.c.reduce((n, c) => n + c.t.length, 0);
-  $('meta').innerHTML = `단지 <b>${d.c.length.toLocaleString()}</b>곳 · 거래 <b>${trades.toLocaleString()}</b>건 · ${ms.length ? `${ym(ms[ms.length - 1])}~${ym(ms[0])} 계약` : ''} <small>(국토부 실거래가, ${esc(d.updated)} 갱신)</small>`;
+  const trades = cs.reduce((n, c) => n + c.t.length, 0);
+  $('meta').innerHTML = `${ds.length > 1 ? `<b>${ds.length}</b>개 시군구 · ` : ''}단지 <b>${cs.length.toLocaleString()}</b>곳 · 거래 <b>${trades.toLocaleString()}</b>건 · ${months.length ? `${ym(months[months.length - 1])}~${ym(months[0])} 계약` : ''} <small>(국토부 실거래가, ${esc(S.data.updated)} 갱신)</small>`;
   clearPins();
   renderDetail(null);
   recompute();
@@ -150,7 +182,7 @@ function pinHtml(x) {
   const b = band();
   const label = x.v == null ? '' : b.perPy ? pyWon(x.v) : shortWon(x.v);
   return `<button type="button" class="pin${x.v == null ? ' empty' : ''}${S.selected === x.i ? ' sel' : ''}" data-i="${x.i}"
-    style="--c:${x.v == null ? '#b7ae9c' : COLORS[x.cls]};--t:${x.cls >= 3 ? '#fffdf7' : '#1b1a17'}"
+    style="--c:${x.v == null ? '#b7ae9c' : COLORS[x.cls]};--t:${INK_ON[x.cls] ? '#fffdf7' : '#1b1a17'}"
     title="${esc(x.c.n)}${x.v == null ? ' (이 평수 거래 없음)' : ' · ' + esc(b.perPy ? pyWon(x.v) + '/평' : won(x.v))}"><span>${esc(label)}</span></button>`;
 }
 async function placePins(token) {
@@ -221,11 +253,11 @@ function renderLegend() {
 // ---------- 표 ----------
 function renderTable() {
   const b = band();
-  $('list-title').textContent = `${S.data.sgg} · ${b.label}${b.perPy ? ' (평당가)' : ` (${b.sub})`} 가격 순위`;
+  $('list-title').textContent = `${areaLabel()} · ${b.label}${b.perPy ? ' (평당가)' : ` (${b.sub})`} 가격 순위`;
   $('list-meta').textContent = `${S.ranked.length}곳에서 거래 · 6개월 안 거래가의 가운데값`;
   $('rank').innerHTML = `<thead><tr><th>#</th><th>단지</th><th>동네</th><th class="num">준공</th><th class="num">세대수</th><th class="num">${b.perPy ? '평당가' : '가격'}</th><th class="num">거래</th></tr></thead><tbody>` +
     S.ranked.map(x => `<tr data-i="${x.i}" tabindex="0"${S.selected === x.i ? ' class="sel"' : ''}>
-      <td>${x.rank}</td><td><i class="dot" style="background:${COLORS[x.cls]}"></i>${esc(x.c.n)}</td><td>${esc(x.c.d)}</td>
+      <td>${x.rank}</td><td><i class="dot" style="background:${COLORS[x.cls]}"></i>${esc(x.c.n)}</td><td>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</td>
       <td class="num">${x.c.b || '-'}</td><td class="num">${x.c.h ? x.c.h.toLocaleString() : '-'}</td><td class="num">${b.perPy ? pyWon(x.v) : won(x.v)}</td><td class="num">${x.ts.length}건</td></tr>`).join('') +
     (S.ranked.length ? '' : `<tr><td colspan="7">이 지역에는 ${esc(b.label)} 거래가 없어요. 다른 평수를 골라 보세요.</td></tr>`) + '</tbody>';
 }
@@ -262,11 +294,11 @@ function renderDetail(i) {
   }).join('');
   const all = c.t.map(t => `<li><span>${t[2].replace(/-/g, '.')}</span><span>${t[0]}㎡ · ${t[3] || '-'}층</span><b>${won(t[1])}</b></li>`).join('');
   const rankTxt = x.v == null ? `이 지역 ${esc(b.label)} 거래 없음`
-    : `${esc(S.data.sgg)} ${esc(b.label)} ${S.ranked.length}곳 중 <b>${x.rank}번째</b>로 비싸요`;
+    : `${esc(areaLabel())} ${esc(b.label)} ${S.ranked.length}곳 중 <b>${x.rank}번째</b>로 비싸요`;
   const pos = x.pos ? `https://map.kakao.com/link/map/${encodeURIComponent(c.n)},${x.pos.getLat()},${x.pos.getLng()}` : null;
   box.innerHTML = `
     <div class="d-head">
-      <div class="d-kicker">${esc(S.data.sido)} ${esc(S.data.sgg)} ${esc(c.d)}</div>
+      <div class="d-kicker">${esc(c.sido)} ${esc(c.sgg)} ${esc(c.d)}</div>
       <h2>${esc(c.n)}</h2>
       <div class="d-rank"${x.v != null ? ` style="--c:${COLORS[x.cls]}"` : ''}>${rankTxt}</div>
       <button type="button" class="d-close ghost" aria-label="닫기">닫기</button>
@@ -340,8 +372,21 @@ function renderChips() {
 $('bands').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.band = c.dataset.v; savePrefs(); renderChips(); if (S.data) recompute(); });
 $('scale').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.scale = c.dataset.v; savePrefs(); renderChips(); if (S.data) recompute(); });
 $('show-empty').addEventListener('change', e => { S.showEmpty = e.target.checked; savePrefs(); if (S.data) { renderLegend(); updatePins(); } });
-$('sel-sido').addEventListener('change', e => { S.sido = e.target.value; S.sgg = null; fillSelects(); savePrefs(); loadRegion(); });
-$('sel-sgg').addEventListener('change', e => { S.sgg = e.target.value; savePrefs(); loadRegion(); });
+// 시도를 바꾸면 그 시도의 시군구 단추만 보여 줌 (이미 고른 곳은 그대로)
+$('sel-sido').addEventListener('change', e => { S.sido = e.target.value; savePrefs(); renderSggChips(); });
+$('sggs').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const k = c.dataset.k, i = S.picks.indexOf(k);
+  if (i >= 0) { if (S.picks.length === 1) return; S.picks.splice(i, 1); } // 마지막 하나는 남김
+  else S.picks.push(k);
+  savePrefs(); renderSggChips(); loadRegion();
+});
+$('sgg-sum').addEventListener('click', e => {
+  if (e.target.id !== 'sgg-clear') return;
+  S.picks = [S.picks[S.picks.length - 1]];
+  S.sido = S.picks[0].split('|')[0]; $('sel-sido').value = S.sido;
+  savePrefs(); renderSggChips(); loadRegion();
+});
 
 (async () => {
   renderChips();

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css?v=20261205a">
-<link rel="stylesheet" href="study.css?v=20261201a">
+<link rel="stylesheet" href="study.css?v=20261205a">
 </head>
 <body class="study">
 <header>
@@ -23,10 +23,14 @@
     <div class="f-row">
       <label class="f-sel"><span>지역</span>
         <select id="sel-sido" aria-label="시도"></select>
-        <select id="sel-sgg" aria-label="시군구"></select>
       </label>
-      <div class="f-meta" id="meta">자료 불러오는 중…</div>
+      <div class="f-meta" id="sgg-sum"></div>
     </div>
+    <div class="f-row f-sgg">
+      <span class="f-label">시군구<small>여러 곳 선택</small></span>
+      <div class="chips sgg-chips" id="sggs" aria-label="시군구 (여러 곳 고르기)"></div>
+    </div>
+    <div class="f-row"><div class="f-meta" id="meta">자료 불러오는 중…</div></div>
     <div class="f-row">
       <span class="f-label">평수</span>
       <div class="chips" id="bands" role="radiogroup" aria-label="평수 구간"></div>
