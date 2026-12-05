@@ -82,7 +82,7 @@
       <p style="color:var(--muted)" id="f-max">만점 50,000점</p>
       <table id="f-table"></table>
       <div class="row" style="justify-content:center"><button id="btn-again">다시 하기</button></div>
-      <p style="color:var(--muted);font-size:13px">순위표는 닉네임별 최고 점수로 매겨요. 2인 대결 점수는 순위표에 올라가지 않아요. 서민형/금수저형 체급 모드는 준비 중이에요.</p>
+      <p style="color:var(--muted);font-size:13px">순위표는 닉네임별 최고 점수로 매겨요. 서민형/금수저형 체급 모드는 준비 중이에요.</p>
     </div>
   </section>
 </main>
@@ -436,7 +436,8 @@ function finish() {
   window.dispatchEvent(new CustomEvent('game:finish', { detail: { total: state.total, rounds: state.log.map(r => r.score), regions: (typeof REGIONS !== 'undefined' ? REGIONS : []).join('·') } }));
 }
 // 2인 대결(duel.js)이 게임 상태·채점을 빌려 쓸 수 있게
-window.GAME = { get state() { return state; }, scoreOf: (g, a) => scoreOf(g, a), won: m => won(m), setGuess: p => setGuess(p), show: id => show(id), rounds: () => ROUNDS };
+window.GAME = { get state() { return state; }, scoreOf: (g, a) => scoreOf(g, a), won: m => won(m), setGuess: p => setGuess(p), show: id => show(id), rounds: () => ROUNDS,
+  startWith: pool => { state = { pool, i: 0, total: 0, log: [] }; show('s-round'); loadRound(); } };
 $('btn-start').addEventListener('click', start);
 $('btn-again').addEventListener('click', start);
 loadKakao();
