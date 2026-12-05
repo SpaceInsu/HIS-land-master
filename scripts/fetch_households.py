@@ -162,18 +162,20 @@ def main():
         # 세대수 받기 (아직 모르는 단지코드만)
         for c in study["c"]:
             kc = match.get(f"{sido}|{sgg}|{c['d']}|{c['n']}")
-            if kc and kc not in by_code and calls < MAX_BASIS:
+            if kc and (kc not in by_code or "top" not in by_code[kc]) and calls < MAX_BASIS:
                 try:
                     its, _, body = items_of(get(basis_url, kaptCode=kc)); calls += 1
                     it = its[0] if its else body.get("item") or {}
                     by_code[kc] = {"h": int(it.get("kaptdaCnt") or 0) or None, "dong": int(it.get("kaptDongCnt") or 0) or None,
-                                   "use": str(it.get("kaptUsedate") or "")[:8] or None, "name": it.get("kaptName")}
+                                   "use": str(it.get("kaptUsedate") or "")[:8] or None, "name": it.get("kaptName"),
+                                   "top": int(it.get("kaptTopFloor") or it.get("ktownFlrNo") or 0) or None}  # 최고 층수
                 except Exception as e:
                     print(f"[세대수] {kc} 실패: {str(e)[:80]}"); calls += 1
             info = by_code.get(kc) if kc else None
             if info and info.get("h"):
                 c["h"] = info["h"]
                 if info.get("dong"): c["dc"] = info["dong"]
+                if info.get("top"): c["tf"] = info["top"]
         json.dump(study, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     json.dump(cache, open(PATH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     build_study.apply_questions()
