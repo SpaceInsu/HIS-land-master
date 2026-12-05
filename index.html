@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css?v=20261130e">
+<link rel="stylesheet" href="duel.css?v=20261205a">
 </head>
 <body>
 <header>
@@ -81,7 +82,7 @@
       <p style="color:var(--muted)" id="f-max">만점 50,000점</p>
       <table id="f-table"></table>
       <div class="row" style="justify-content:center"><button id="btn-again">다시 하기</button></div>
-      <p style="color:var(--muted);font-size:13px">순위표는 닉네임별 최고 점수로 매겨요. 친구와 같은 문제로 대결하기, 서민형/금수저형 체급 모드는 준비 중이에요.</p>
+      <p style="color:var(--muted);font-size:13px">순위표는 닉네임별 최고 점수로 매겨요. 2인 대결 점수는 순위표에 올라가지 않아요. 서민형/금수저형 체급 모드는 준비 중이에요.</p>
     </div>
   </section>
 </main>
@@ -434,6 +435,8 @@ function finish() {
   // 점수판(scoreboard.js)에 한 판 끝났다고 알림
   window.dispatchEvent(new CustomEvent('game:finish', { detail: { total: state.total, rounds: state.log.map(r => r.score), regions: (typeof REGIONS !== 'undefined' ? REGIONS : []).join('·') } }));
 }
+// 2인 대결(duel.js)이 게임 상태·채점을 빌려 쓸 수 있게
+window.GAME = { get state() { return state; }, scoreOf: (g, a) => scoreOf(g, a), won: m => won(m), setGuess: p => setGuess(p), show: id => show(id), rounds: () => ROUNDS };
 $('btn-start').addEventListener('click', start);
 $('btn-again').addEventListener('click', start);
 loadKakao();
@@ -443,5 +446,6 @@ loadKakao();
 <script src="feedback.js?v=20261130e" defer></script>
 <script src="ui.js?v=20261130d" defer></script>
 <script src="scoreboard.js?v=20261130c" defer></script>
+<script src="duel.js?v=20261205a" defer></script>
 </body>
 </html>
