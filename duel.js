@@ -188,7 +188,7 @@
     D.code = code; D.id = idOf(code); D.incoming = true; D.vs = parseResult(p.get('r'));
     setMode('duel');
     if (regions) regions.hidden = true;
-    const rn = $('#rounds-note'); if (rn) rn.hidden = true;
+    ['#rounds-note', '#big-only-wrap'].forEach(sel => { const el = $(sel); if (el) el.hidden = true; });
     mode.hidden = true;
     invite.hidden = false;
     invite.innerHTML = `<p class="duel-code">대결 코드 ${D.id}</p>
