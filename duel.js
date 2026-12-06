@@ -37,7 +37,32 @@
   const base = () => location.origin + location.pathname;
   const myName = () => (($('#nick-input') && $('#nick-input').value.trim()) || localStorage.getItem('hisNick') || '나');
   const duelLink = () => `${base()}?d=${D.code}`;
-  const resultLink = r => `${base()}?d=${D.code}&r=${encodeURIComponent(r.name)}~${r.g.map(g => Math.round(g / 100).toString(36)).join('.')}`;
+  // ---------- 짧은 대결 코드: 문제 묶음을 구글 시트(대결 탭)에 맡기고 6자 코드로 찾음 ----------
+  // 시트 쪽 코드는 tools/game-apps-script.gs (saveDuel/loadDuel). 연결이 안 되면 예전처럼 긴 링크로 대신함
+  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw9SrdIomW-XZ8PYfUMJuw_qm8GhTlqnfX4DkIUs2NY0L3LavYMXzvqn-Ub1sRBTvnyTg/exec';
+  const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const isShort = c => /^[A-Z2-9]{6}$/.test(String(c || '').toUpperCase());
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => CHARS[b % CHARS.length]).join('');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function fetchDuel(code) {
+    const r = await fetch(`${ENDPOINT}?action=duel&code=${encodeURIComponent(code)}&t=${Date.now()}`);
+    const j = await r.json();
+    return j && j.ok && j.pool ? j.pool : null;
+  }
+  async function register(packed) {
+    if (!ENDPOINT) return null;
+    const code = newCode();
+    try {
+      await fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'duel', code, pool: packed, device: localStorage.getItem('hisDevice') || '', ua: navigator.userAgent.slice(0, 180), viewport: `${innerWidth}x${innerHeight}` }) });
+      for (const ms of [800, 1500, 2500]) {      // 시트에 적혔는지 확인(응답을 바로 못 읽는 방식이라)
+        await wait(ms);
+        if (await fetchDuel(code).catch(() => null) === packed) return code;
+      }
+    } catch (e) { /* 아래에서 긴 링크로 */ }
+    return null;
+  }
+  const resultLink = r => `${base()}?d=${D.code}&r=${String(r.name).replace(/[&#?~%+\s]/g, '')}~${r.g.map(g => Math.round(g / 100).toString(36)).join('.')}`;
   const parseResult = s => { const [n, g] = String(s || '').split('~'); return n && g ? { name: n, g: g.split('.').map(x => parseInt(x, 36) * 100) } : null; };
   const saved = id => { try { return JSON.parse(localStorage.getItem(LS_RES + id) || 'null'); } catch (e) { return null; } };
 
@@ -56,6 +81,18 @@
   help.className = 'duel-help';
   startBtn.insertAdjacentElement('beforebegin', help);
   const radios = [...mode.querySelectorAll('input')];
+  // 친구에게 받은 코드로 들어가기
+  const join = document.createElement('form');
+  join.className = 'duel-join';
+  join.innerHTML = `<label for="duel-code-input">친구에게 받은 대결 코드가 있으면</label>
+    <div class="row"><input id="duel-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="예: K7QM2X"><button type="submit" class="ghost">입장</button></div>`;
+  startBtn.insertAdjacentElement('afterend', join);
+  join.addEventListener('submit', e => {
+    e.preventDefault();
+    const c = join.querySelector('input').value.trim().toUpperCase();
+    if (!isShort(c)) { $('#region-msg').textContent = '대결 코드 6자리를 확인해 주세요.'; return; }
+    location.href = `${base()}?d=${c}`;
+  });
   function label() {
     if (D.incoming) { startBtn.textContent = '대결 시작'; return; }
     startBtn.textContent = D.active ? '대결 만들기' : '게임 시작';
@@ -64,7 +101,7 @@
     D.active = m === 'duel';
     radios.forEach(r => r.checked = r.value === m);
     document.body.classList.toggle('duel-on', D.active);
-    help.hidden = !D.active || D.incoming;
+    help.hidden = join.hidden = !D.active || D.incoming;
     help.innerHTML = `문제 ${G.rounds()}개가 담긴 <b>대결 링크</b>가 만들어져요. 카톡으로 친구에게 보내고 각자 폰으로 풀어요.`;
     label();
     try { if (!D.incoming) localStorage.setItem(LS_MODE, m); } catch (e) {}
@@ -99,8 +136,14 @@
     if (!D.active || D.incoming || !st || st.i !== 0 || st.pool === D.made) return;
     D.made = st.pool;
     D.pool = st.pool.map(q => Object.fromEntries(KEEP.filter(k => q[k] !== undefined && q[k] !== null).map(k => [k, q[k]])));
-    D.code = await pack(D.pool); D.id = idOf(D.code); D.vs = null; D.started = true;
-    openShare('대결 링크가 만들어졌어요', `이 링크를 친구에게 보내 주세요. 친구도 똑같은 아파트 ${D.pool.length}채를 풀게 돼요. 끝나면 서로 결과 링크를 주고받으면 점수가 나란히 비교돼요.`, duelLink(), '친구에게 링크 보내기', '바로 시작하기');
+    D.vs = null; D.started = true; D.code = null; D.id = '······';
+    openShare('대결 링크 만드는 중…', `친구도 똑같은 아파트 ${D.pool.length}채를 풀게 돼요. 잠시만 기다려 주세요.`, '', '링크 만드는 중…', '바로 시작하기');
+    share.querySelector('.duel-send').disabled = true;
+    const packed = await pack(D.pool);
+    const short = await register(packed);
+    if (st.pool !== D.made) return;          // 그 사이 새 판을 시작했으면 무시
+    D.code = short || packed; D.id = short || idOf(packed);
+    openShare('대결 링크가 만들어졌어요', `이 링크(또는 코드)를 친구에게 보내 주세요. 친구도 똑같은 아파트 ${D.pool.length}채를 풀게 돼요. 끝나면 서로 결과 링크를 주고받으면 점수가 나란히 비교돼요.`, duelLink(), '친구에게 링크 보내기', '바로 시작하기', share.classList.contains('on'));
   }).observe(label0, { childList: true, characterData: true, subtree: true });
 
   // ---------- 링크 보내기 창 ----------
@@ -114,15 +157,16 @@
       <button type="button" class="ghost duel-close"></button></div>`;
   document.body.appendChild(share);
   let shareUrl = '';
-  function openShare(title, msg, url, sendText, closeText) {
+  function openShare(title, msg, url, sendText, closeText, show = true) {
     shareUrl = url;
+    share.querySelector('.duel-send').disabled = false;
     share.querySelector('.duel-code').textContent = `대결 코드 ${D.id}`;
     share.querySelector('.duel-share-title').textContent = title;
     share.querySelector('.duel-share-msg').textContent = msg;
     share.querySelector('.duel-send').textContent = sendText;
     share.querySelector('.duel-close').textContent = closeText;
     share.querySelector('.duel-copied').textContent = '';
-    share.classList.add('on');
+    if (show) share.classList.add('on');
   }
   share.querySelector('.duel-close').addEventListener('click', () => share.classList.remove('on'));
   share.querySelector('.duel-send').addEventListener('click', async () => {
@@ -177,15 +221,22 @@
   // ---------- 주소에 대결 링크가 있으면 ----------
   (async () => {
     const p = new URLSearchParams(location.search);
-    const code = p.get('d');
+    let code = p.get('d');
     if (!code) { setMode(localStorage.getItem(LS_MODE) === 'duel' ? 'duel' : 'solo'); return; }
-    try { D.pool = await unpack(code); } catch (e) { D.pool = null; }
+    let packed = code;
+    if (isShort(code)) {
+      code = code.toUpperCase();
+      startBtn.disabled = true; startBtn.textContent = '대결 문제 불러오는 중…';
+      packed = await fetchDuel(code).catch(() => null);
+      startBtn.disabled = false;
+    }
+    try { D.pool = packed ? await unpack(packed) : null; } catch (e) { D.pool = null; }
     if (!Array.isArray(D.pool) || !D.pool.length) {
       setMode('duel');
-      $('#region-msg').textContent = '대결 링크가 깨졌어요. 친구에게 다시 보내 달라고 해 주세요.';
+      $('#region-msg').textContent = isShort(code) ? `대결 코드 ${code.toUpperCase()}를 찾지 못했어요. 코드를 다시 확인해 주세요.` : '대결 링크가 깨졌어요. 친구에게 다시 보내 달라고 해 주세요.';
       return;
     }
-    D.code = code; D.id = idOf(code); D.incoming = true; D.vs = parseResult(p.get('r'));
+    D.code = code; D.id = isShort(code) ? code : idOf(code); D.incoming = true; D.vs = parseResult(p.get('r'));
     setMode('duel');
     if (regions) regions.hidden = true;
     ['#rounds-note', '#big-only-wrap'].forEach(sel => { const el = $(sel); if (el) el.hidden = true; });
