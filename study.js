@@ -21,7 +21,16 @@ const BANDS = [
 // 색: 빨강 한 가지로 연한 분홍 → 새빨강 (진할수록 비쌈). 가장 비싼 곳은 갈색이 아니라 선명한 빨강
 // (사용자 요청 2026-12-05: 무지개는 정신없음, 한 색의 채도로, 가장 비싼 곳은 확실히 빨갛게). 단계 간 밝기 차 검사 통과
 const COLORS = ['#fcd9d1', '#f7ad9d', '#f07e68', '#e6513a', '#da2614', '#b80000'];
-const INK_ON = [0, 0, 0, 1, 1, 1]; // 1이면 흰 글씨
+// 색은 구간으로 끊지 않고 가격에 따라 연속으로 (사용자 요청 2026-12-06: 16억과 25억이 같은 색이면 안 됨)
+// t(0~1) → 위 6색 사이를 부드럽게 섞음. t가 0.5 이상이면 흰 글씨
+const hex2rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+const RGB = COLORS.map(hex2rgb);
+function colorAt(t) {
+  t = Math.max(0, Math.min(1, t)) * (RGB.length - 1);
+  const k = Math.min(RGB.length - 2, Math.floor(t)), f = t - k;
+  return '#' + RGB[k].map((c, j) => Math.round(c + (RGB[k + 1][j] - c) * f).toString(16).padStart(2, '0')).join('');
+}
+const gradCss = dir => `linear-gradient(${dir}, ${COLORS.join(', ')})`;
 const FIXED = { price: [30000, 50000, 70000, 100000, 150000], perPy: [1500, 2500, 4000, 6000, 9000] };
 
 // picks: 고른 시군구들 ["서울|강남구", "경기|성남시 분당구", ...] (여러 시도에 걸쳐도 됨)
@@ -161,18 +170,31 @@ function recompute() {
     S.breaks = vals.length >= 6 ? [1, 2, 3, 4, 5].map(q) : vals.length ? [vals[0], vals[vals.length - 1]] : [];
     S.breaks = S.breaks.filter((x, k, a) => k === 0 || x > a[k - 1]);
   }
-  S.list.forEach(x => { x.cls = x.v == null ? -1 : colorIdx(x.v); });
+  S.vals = vals;
+  S.list.forEach(x => {
+    if (x.v == null) { x.t = null; x.cls = -1; x.col = '#b7ae9c'; x.ink = 0; return; }
+    x.t = colorT(x.v); x.cls = Math.round(x.t * 5); x.col = colorAt(x.t); x.ink = x.t >= 0.5 ? 1 : 0;
+  });
   const ranked = S.list.filter(x => x.v != null).sort((a, b2) => b2.v - a.v);
   ranked.forEach((x, k) => { x.rank = k + 1; });
   S.ranked = ranked;
   renderLegend(); renderTable(); updatePins();
   if (S.selected != null) renderDetail(S.selected);
 }
-function colorIdx(v) {
-  const n = S.breaks.length;
-  let k = 0; while (k < n && v >= S.breaks[k]) k++;
-  // 구간 수가 6보다 적으면 색을 고르게 펼침
-  return n >= 5 ? k : Math.round(k * 5 / Math.max(1, n));
+// 가격 → 색 위치 t(0~1)
+// 이 지역 안 순위: 가장 싼 곳 0, 가장 비싼 곳 1, 그 사이는 순서대로 고르게 (같은 값끼리는 같은 색)
+// 정해진 금액: 로그 눈금으로 하한~상한 사이 위치 (다른 지역과 비교해도 같은 금액 = 같은 색)
+function fixedRange() { const b = S.breaks; return [b[0] / 2, b[b.length - 1] * 2]; }
+function colorT(v) {
+  if (S.scale === 'fixed') {
+    const [lo, hi] = fixedRange();
+    return (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
+  }
+  const a = S.vals, n = a.length;
+  if (n < 2 || a[0] === a[n - 1]) return 0.5;
+  let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < v) lo = m + 1; else hi = m; }
+  let last = lo; while (last + 1 < n && a[last + 1] === v) last++;
+  return ((lo + last) / 2) / (n - 1);
 }
 
 // ---------- 지도 위 단지 표시 ----------
@@ -189,7 +211,7 @@ function pinHtml(x) {
   const b = band();
   const label = x.v == null ? '' : b.perPy ? pyWon(x.v) : shortWon(x.v);
   return `<button type="button" class="pin${x.v == null ? ' empty' : ''}${S.selected === x.i ? ' sel' : ''}" data-i="${x.i}"
-    style="--z:${sizeOf(x).toFixed(2)};--c:${x.v == null ? '#b7ae9c' : COLORS[x.cls]};--t:${INK_ON[x.cls] ? '#fffdf7' : '#1b1a17'}"
+    style="--z:${sizeOf(x).toFixed(2)};--c:${x.col};--t:${x.ink ? '#fffdf7' : '#1b1a17'}"
     title="${esc(x.c.n)}${x.v == null ? ' (이 평수 거래 없음)' : ' · ' + esc(b.perPy ? pyWon(x.v) + '/평' : won(x.v))}"><span>${esc(label)}</span></button>`;
 }
 async function placePins(token) {
@@ -241,20 +263,23 @@ $('kakaomap').addEventListener('click', e => {
 // ---------- 범례 ----------
 function renderLegend() {
   const b = band(), f = b.perPy ? v => pyWon(v) : v => shortWon(v);
-  const n = S.breaks.length;
-  const steps = [];
-  if (n) {
-    const idx = k => (n >= 5 ? k : Math.round(k * 5 / Math.max(1, n)));
-    for (let k = 0; k <= n; k++) {
-      const lo = k ? S.breaks[k - 1] : null, hi = k < n ? S.breaks[k] : null;
-      const txt = lo == null ? `${f(hi)} 미만` : hi == null ? `${f(lo)} 이상` : `${f(lo)}~${f(hi)}`;
-      steps.push(`<li><i style="background:${COLORS[idx(k)]}"></i>${txt}</li>`);
-    }
+  const a = S.vals || [];
+  // 눈금: 색 막대(아래 싼 곳 → 위 비싼 곳) 옆에 금액 몇 개
+  let ticks = [];
+  if (a.length && S.scale === 'fixed') {
+    const [lo, hi] = fixedRange();
+    ticks = [[0, `~${f(lo)}`], ...S.breaks.filter((v, k) => k % 2 === 1).map(v => [colorT(v), f(v)]), [1, `${f(hi)}~`]];
+  } else if (a.length) {
+    const q = k => a[Math.round((a.length - 1) * k)];
+    ticks = (a.length >= 5 ? [0, 0.25, 0.5, 0.75, 1] : a.length > 1 ? [0, 1] : [0.5]).map(k => [k, f(q(k))]);
   }
+  const scaleHtml = ticks.length
+    ? `<div class="lg-grad"><i style="background:${gradCss('to top')}"></i><ul>${ticks.map(([t, txt]) => `<li style="bottom:${(t * 100).toFixed(1)}%">${txt}</li>`).join('')}</ul></div>`
+    : '<ul><li>이 평수 거래가 없어요</li></ul>';
   $('legend').innerHTML = `<b>${esc(b.label)} ${b.perPy ? '전용 1평당 가격' : '가격'}</b>
-    <small>${S.scale === 'rank' ? '이 지역 안에서 비싼 순서로 6등분' : '정해진 금액으로 나눔 (다른 지역과 비교용)'}</small>
-    <ul>${steps.reverse().join('') || '<li>이 평수 거래가 없어요</li>'}</ul>
-    ${S.showEmpty ? '<div class="lg-empty"><i></i>이 평수 거래 없음</div>' : ''}
+    <small>${S.scale === 'rank' ? '이 지역 안에서 진할수록 비쌈' : '금액 기준 · 진할수록 비쌈'}</small>
+    ${scaleHtml}
+    ${S.showEmpty ? '<div class="lg-empty"><i></i>거래 없음</div>' : ''}
     <div class="lg-size"><span style="--z:0"></span><span style="--z:.5"></span><span style="--z:1"></span>평수 <small>(클수록 넓은 평)</small></div>`;
 }
 
@@ -265,7 +290,7 @@ function renderTable() {
   $('list-meta').textContent = `${S.ranked.length}곳에서 거래 · 6개월 안 거래가의 가운데값`;
   $('rank').innerHTML = `<thead><tr><th>#</th><th>단지</th><th>동네</th><th class="num">준공</th><th class="num">세대수</th><th class="num">${b.perPy ? '평당가' : '가격'}</th><th class="num">거래</th></tr></thead><tbody>` +
     S.ranked.map(x => `<tr data-i="${x.i}" tabindex="0"${S.selected === x.i ? ' class="sel"' : ''}>
-      <td>${x.rank}</td><td><i class="dot" style="background:${COLORS[x.cls]}"></i><span class="nm">${esc(x.c.n)}<small>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</small></span></td><td>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</td>
+      <td>${x.rank}</td><td><i class="dot" style="background:${x.col}"></i><span class="nm">${esc(x.c.n)}<small>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</small></span></td><td>${S.data.multi ? `${esc(x.c.sgg.split(' ').pop())} ` : ''}${esc(x.c.d)}</td>
       <td class="num">${x.c.b || '-'}</td><td class="num">${x.c.h ? x.c.h.toLocaleString() : '-'}</td><td class="num">${b.perPy ? pyWon(x.v) : won(x.v)}</td><td class="num">${x.ts.length}건</td></tr>`).join('') +
     (S.ranked.length ? '' : `<tr><td colspan="7">이 지역에는 ${esc(b.label)} 거래가 없어요. 다른 평수를 골라 보세요.</td></tr>`) + '</tbody>';
 }
@@ -308,7 +333,7 @@ function renderDetail(i) {
     <div class="d-head">
       <div class="d-kicker">${esc(c.sido)} ${esc(c.sgg)} ${esc(c.d)}</div>
       <h2>${esc(c.n)}</h2>
-      <div class="d-rank"${x.v != null ? ` style="--c:${COLORS[x.cls]}"` : ''}>${rankTxt}</div>
+      <div class="d-rank"${x.v != null ? ` style="--c:${x.col}"` : ''}>${rankTxt}</div>
       <button type="button" class="d-close ghost" aria-label="닫기">닫기</button>
     </div>
     <div class="hints">
