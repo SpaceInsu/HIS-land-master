@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261207z">
+<link rel="stylesheet" href="style.css?v=20261207f">
 <link rel="stylesheet" href="duel.css?v=20261207a">
 </head>
 <body>
@@ -53,9 +53,10 @@
         <div class="row"><button class="ghost" id="btn-rv" style="flex:1">로드뷰로 동네 둘러보기</button></div>
         <h3>내 예상 가격</h3>
         <div class="price" id="guess-text">5억</div>
-        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 천천히=촘촘, 빠르게=크게</span><span class="flow"></span></p>
-        <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
+                <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
         <div class="ticks" aria-hidden="true"><span class="minor" style="left:28.08%"></span><span class="minor" style="left:35.44%"></span><span class="minor" style="left:45.80%"></span><span class="minor" style="left:49.74%"></span><span class="minor" style="left:53.16%"></span><span class="minor" style="left:56.17%"></span><span class="minor" style="left:86.94%"></span><span class="minor" style="left:94.30%"></span><span data-v="1" style="left:0.00%">1억</span><span data-v="2" style="left:17.72%">2억</span><span data-v="5" style="left:41.14%">5억</span><span data-v="10" style="left:58.86%">10억</span><span data-v="20" style="left:76.58%">20억</span><span data-v="50" style="left:100.00%">50억</span></div>
+        <div class="fine" aria-label="세밀 조정"><button type="button" class="ghost fine-btn" data-d="-1" aria-label="한 칸 내리기">−</button><div class="ruler" id="ruler"><b id="ruler-labels"></b><i></i></div><button type="button" class="ghost fine-btn" data-d="1" aria-label="한 칸 올리기">+</button></div>
+        <p class="fine-tip">눈금자를 좌우로 밀어 세밀 조정 · 한 칸 <b id="fine-unit">1,000만</b></p>
         <div class="row"><input type="number" id="guess-num" min="10000" max="500000" step="1000" value="50000"><span>만원</span></div>
         <div class="row"><button id="btn-submit" style="flex:1">제출</button></div>
       </div>
@@ -424,90 +425,79 @@ function setGuess(p, keepThumb) {
   $('guess-text').textContent = won(p);
   $('guess-num').value = p;
   if (!keepThumb) $('guess-range').value = toSlider(p);
+  if (rulerReady) drawRuler(p);
 }
-// ===== 가격 슬라이더 길게 누르기 = 돋보기 (세밀 조정) =====
-// 손잡이를 0.45초 가만히 누르고 있으면 돋보기 모드. 이때는 끄는 "빠르기"에 따라 움직이는 양이 달라져요.
-// 비유: 마우스 감도처럼, 천천히 끌면 10배 촘촘(100만원 단위), 휙 끌면 원래 자처럼 크게.
-// 손잡이가 끝에 닿으면 자가 그 방향으로 흘러가고(대고 있을수록 빨라짐), 손을 떼면 원래 자로 돌아옵니다.
-const ZOOM = 10, HOLD_MS = 450, LOG_R = Math.log(MAX_P / MIN_P);
-const SLOW_PX = 120, FAST_PX = 900;   // 손가락 빠르기(초당 px): 이보다 느리면 가장 세밀, 빠르면 원래 자
-let zoom = null, holdTimer = null, holdX = 0, holdY = 0;
-let velo = 0, lastMX = null, lastMT = 0;
-const rangeEl = $('guess-range'), priceBox = rangeEl.closest('.card');
-const setZoomP = p => { zoom.p = Math.max(MIN_P, Math.min(MAX_P, p)); setGuess(Math.round(zoom.p / 100) * 100, true); };
-function zoomOn() {
-  zoom = { lastV: +rangeEl.value, p: +$('guess-num').value, sh: 0 };
-  priceBox.classList.add('zoom');
-  if (navigator.vibrate) navigator.vibrate(15);
-  edgeCheck();
-}
-function zoomOff() {
-  clearTimeout(holdTimer); holdTimer = null; lastMX = null; velo = 0;
-  if (!zoom) return;
-  zoom = null; priceBox.classList.remove('zoom', 'flow');
-  rangeEl.style.removeProperty('--sh');
-  setGuess(+$('guess-num').value);   // 손잡이를 실제 가격 자리로
-}
-// 지금 손가락 빠르기 → 배율 (0.1 = 10배 세밀 ~ 1 = 원래 자)
-function gain() {
-  const k = Math.max(0, Math.min(1, (velo - SLOW_PX) / (FAST_PX - SLOW_PX)));
-  return 1 / ZOOM + (1 - 1 / ZOOM) * k * k;
-}
-function edgeCheck() {
-  if (!zoom) return;
-  const v = +rangeEl.value, dir = v >= 995 ? 1 : v <= 5 ? -1 : 0;
-  if (dir === (zoom.flow ? zoom.flow.dir : 0)) return;
-  zoom.flow = dir ? { dir, t0: performance.now(), last: performance.now() } : null;
-  priceBox.classList.toggle('flow', !!dir);
-  if (dir) {
-    priceBox.querySelector('.zoom-tip .flow').textContent = dir > 0 ? '끝까지 왔어요 · 대고 있으면 점점 빨리 올라가요 ▶▶' : '◀◀ 끝까지 왔어요 · 대고 있으면 점점 빨리 내려가요';
-    if (navigator.vibrate) navigator.vibrate(10);
-    const f = zoom.flow; requestAnimationFrame(now => flowStep(now, f));
+// ===== 세밀 조정 눈금자 =====
+// 위의 큰 바로 대충 맞추고, 아래 눈금자를 좌우로 밀어 세밀하게 맞춰요.
+// 비유: 체중계·키 입력 앱의 눈금자 휠. 바늘은 가운데 고정, 자가 손가락을 따라 움직이고 휙 밀면 미끄러지듯 더 갑니다.
+// 끝이 없는 자라서 손을 떼고 다시 밀면 계속 갈 수 있어요. 한 칸 크기는 금액대에 맞춰 자동(3억 미만 100만, 10억 미만 500만, 30억 미만 1000만, 그 위 5000만 = 약 0.3~0.5%).
+const rangeEl = $('guess-range'), ruler = $('ruler'), TICK = 10;
+const unitOf = p => p < 30000 ? 100 : p < 100000 ? 500 : p < 300000 ? 1000 : 5000;
+const unitText = u => u >= 10000 ? (u / 10000) + '억' : u.toLocaleString() + '만';
+let rUnit = 1000, drag = null, glide = 0;
+var rulerReady = true;
+function drawRuler(p) {
+  if (!drag) rUnit = unitOf(p);
+  const off = -(p / rUnit) * TICK;
+  const w0 = ruler.clientWidth / 2;   // 바늘(가운데) 자리에 현재 값의 눈금이 오도록
+  ruler.style.setProperty('--off', ((((off + w0) % (TICK * 10)) + TICK * 10) % (TICK * 10)).toFixed(1) + 'px');
+  // 큰 눈금(10칸마다)에 금액 이름표: 자 위의 숫자처럼
+  const big = rUnit * 10, w = ruler.clientWidth / 2, k0 = Math.ceil((p - w / TICK * rUnit) / big), k1 = Math.floor((p + w / TICK * rUnit) / big);
+  let h = '';
+  for (let k = k0; k <= k1; k++) {
+    const v = k * big; if (v < MIN_P || v > MAX_P) continue;
+    const t = v % 10000 === 0 ? (v / 10000) + '억' : (v / 10000).toFixed(v % 1000 ? 2 : 1).replace(/0$/, '') + '억';
+    h += `<span style="left:calc(50% + ${((v - p) / rUnit * TICK).toFixed(1)}px)">${t}</span>`;
   }
+  $('ruler-labels').innerHTML = h;
+  $('fine-unit').textContent = unitText(rUnit);
 }
-function flowStep(now, f) {
-  if (!zoom || zoom.flow !== f) return;   // 끝에서 벗어났거나 새 흐름이 시작됨
-  const dt = Math.min(0.05, (now - f.last) / 1000), t = (now - f.t0) / 1000; f.last = now;
-  // 대고 있는 시간에 따라 점점 빨라짐: 0.5초면 약 1.3배, 1초면 약 2.8배, 2초면 1억↔50억 전체를 지나감
-  const rate = Math.min(1.5, 0.06 * Math.pow(1 + 2 * t, 2));   // 1초에 '원래 자 전체'의 몇 배
-  setZoomP(zoom.p * Math.exp(f.dir * rate * LOG_R * dt));
-  if (zoom.p >= MAX_P || zoom.p <= MIN_P) {   // 1억·50억 끝에 닿으면 멈춤
-    priceBox.querySelector('.zoom-tip .flow').textContent = zoom.p >= MAX_P ? '50억, 가장 끝이에요' : '1억, 가장 끝이에요';
-    return;
-  }
-  zoom.sh = (zoom.sh - f.dir * Math.min(rate * 600, 240) * dt + 800) % 8;   // 눈금이 흘러가는 모습
-  rangeEl.style.setProperty('--sh', zoom.sh.toFixed(2) + 'px');
-  requestAnimationFrame(t => flowStep(t, f));
-}
-function armHold(x, y) {
-  clearTimeout(holdTimer); holdX = x; holdY = y;
-  holdTimer = setTimeout(() => { holdTimer = null; if (!zoom) zoomOn(); }, HOLD_MS);
-}
-rangeEl.addEventListener('pointerdown', e => { armHold(e.clientX, e.clientY); lastMX = e.clientX; lastMT = e.timeStamp; velo = 0; });
-rangeEl.addEventListener('pointermove', e => {
-  // 손가락 빠르기 재기 (최근 움직임에 무게를 둔 평균)
-  if (lastMX !== null && e.timeStamp > lastMT) {
-    const inst = Math.abs(e.clientX - lastMX) / ((e.timeStamp - lastMT) / 1000);
-    velo = velo * 0.6 + Math.min(inst, 4000) * 0.4;
-  }
-  lastMX = e.clientX; lastMT = e.timeStamp;
-  if (zoom || !holdTimer) return;
-  // 움직이는 중이면 타이머 다시: 끌다가 멈춰서 누르고 있으면 그때 돋보기
-  if (Math.abs(e.clientX - holdX) > 4 || Math.abs(e.clientY - holdY) > 4) armHold(e.clientX, e.clientY);
+const snap = p => Math.round(p / rUnit) * rUnit;
+ruler.addEventListener('pointerdown', e => {
+  cancelAnimationFrame(glide); ruler.setPointerCapture(e.pointerId);
+  rUnit = unitOf(+$('guess-num').value);
+  drag = { x: e.clientX, p: +$('guess-num').value, v: 0, lx: e.clientX, lt: e.timeStamp };
+  ruler.classList.add('on');
 });
-['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(t => rangeEl.addEventListener(t, zoomOff));
-document.addEventListener('pointerup', zoomOff);
-rangeEl.addEventListener('contextmenu', e => e.preventDefault());   // 휴대폰 길게 누르기 메뉴 막기
-rangeEl.addEventListener('input', e => {
-  const v = +e.target.value;
-  if (zoom) {
-    const dv = v - zoom.lastV; zoom.lastV = v;
-    if (dv) setZoomP(zoom.p * Math.exp(dv / 1000 * LOG_R * gain()));
-    edgeCheck();
-    return;
-  }
-  setGuess(toPrice(v));
+ruler.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dt = (e.timeStamp - drag.lt) / 1000;
+  if (dt > 0) drag.v = drag.v * 0.5 + ((e.clientX - drag.lx) / dt) * 0.5;
+  drag.lx = e.clientX; drag.lt = e.timeStamp;
+  drag.p -= (e.clientX - drag.x) / TICK * rUnit; drag.x = e.clientX;   // 자를 왼쪽으로 밀면 오른쪽(큰 값)이 바늘로 옴
+  drag.p = Math.max(MIN_P, Math.min(MAX_P, drag.p));
+  setGuess(snap(drag.p));
 });
+function endDrag(e) {
+  if (!drag) return;
+  const d = drag; drag = null; ruler.classList.remove('on');
+  // 휙 밀고 놓으면 관성으로 미끄러짐 (점점 느려지다 멈춤)
+  let v = Math.abs(d.v) > 150 && e.type === 'pointerup' && e.timeStamp - d.lt < 80 ? d.v : 0, p = d.p, last = performance.now();
+  if (!v) return setGuess(snap(p));
+  const step = now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    p = Math.max(MIN_P, Math.min(MAX_P, p - v * dt / TICK * rUnit));
+    v *= Math.pow(0.04, dt);   // 1초에 96% 감속
+    setGuess(snap(p));
+    if (Math.abs(v) > 30 && p > MIN_P && p < MAX_P) glide = requestAnimationFrame(step);
+  };
+  glide = requestAnimationFrame(step);
+}
+['pointerup', 'pointercancel'].forEach(t => ruler.addEventListener(t, endDrag));
+// − / + 버튼: 한 칸씩, 누르고 있으면 점점 빠르게 반복
+document.querySelectorAll('.fine-btn').forEach(b => {
+  let timer = null;
+  const stepOnce = () => { cancelAnimationFrame(glide); const p = +$('guess-num').value, u = unitOf(p); setGuess(Math.round(p / u) * u + (+b.dataset.d) * u); };
+  const stop = () => { clearTimeout(timer); timer = null; };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); stepOnce();
+    let wait = 380; const rep = () => { stepOnce(); wait = Math.max(50, wait * 0.8); timer = setTimeout(rep, wait); };
+    timer = setTimeout(rep, wait);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+rangeEl.addEventListener('input', e => { cancelAnimationFrame(glide); setGuess(toPrice(+e.target.value)); });
 $('guess-num').addEventListener('change', e => setGuess(+e.target.value || MIN_P));
 
 $('btn-submit').addEventListener('click', () => {

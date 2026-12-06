@@ -562,22 +562,28 @@ table th, table td { padding-top: 6px; padding-bottom: 6px; }
 .big-only small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .big-only.off { color: var(--muted); cursor: default; }
 
-/* 가격 슬라이더 돋보기 (길게 누르기) */
-#guess-range { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.zoom-tip { margin: -4px 0 2px; text-align: center; font-size: 11px; color: var(--muted); }
-.zoom-tip .on { display: none; }
-.card.zoom .zoom-tip .off { display: none; }
-.card.zoom .zoom-tip .on { display: inline; color: var(--stamp); font-weight: 700; }
-.card.zoom #guess-text { color: var(--stamp); }
-.card.zoom input[type=range] { --th: 30px; background-image: linear-gradient(var(--stamp), var(--stamp)), repeating-linear-gradient(90deg, #a59c8b 0 1px, transparent 1px 8px); background-size: calc((100% - var(--th)) * var(--p) / 100%) 4px, calc(100% - var(--th)) 10px; }
-.card.zoom .ticks { opacity: .25; }
-.zoom-tip .flow { display: none; }
-.card.zoom.flow .zoom-tip .on { display: none; }
-.card.zoom.flow .zoom-tip .flow { display: inline; color: var(--stamp); font-weight: 700; }
-/* 끝에 닿아 흘러가는 중: 눈금이 옆으로 흐르고, 가격 글씨가 살짝 깜빡임 */
-.card.zoom input[type=range] { --sh: 0px; background-image: linear-gradient(var(--stamp), var(--stamp)), repeating-linear-gradient(90deg, #a59c8b var(--sh) calc(var(--sh) + 1px), transparent calc(var(--sh) + 1px) calc(var(--sh) + 8px)); }
-.card.zoom.flow #guess-text { animation: flowpulse .5s ease-in-out infinite alternate; }
-@keyframes flowpulse { to { opacity: .55; } }
+#guess-range { touch-action: none; }
+/* 세밀 조정 눈금자: 바늘은 가운데 고정, 자가 좌우로 움직임 (체중계 앱의 눈금 휠처럼) */
+.fine { display: flex; align-items: stretch; gap: 8px; margin: 14px 0 0; }
+.fine-btn { flex: 0 0 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; font-weight: 700; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ruler {
+  --off: 0px; position: relative; flex: 1; height: 44px; overflow: hidden; cursor: grab;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+  border: 2px solid var(--ink); background-color: var(--card);
+  background-image:
+    repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 100px),
+    repeating-linear-gradient(90deg, #a59c8b 0 1px, transparent 1px 10px);
+  background-size: 100% 18px, 100% 10px;
+  background-repeat: repeat-x;
+  background-position: calc(var(--off) - 1px) bottom, calc(var(--off) - .5px) bottom;
+}
+.ruler::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--card), transparent 16%, transparent 84%, var(--card)); }
+#ruler-labels span { position: absolute; top: 3px; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--ink); white-space: nowrap; pointer-events: none; }
+.ruler.on { cursor: grabbing; }
+.ruler i { z-index: 1; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--stamp); }
+.ruler i::before { content: ''; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--stamp); }
+.fine-tip { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.fine-tip b { color: var(--ink); }
 /* 매물 정보 줄: 작은 설명을 같은 줄에 붙여 줄 높이 절반으로 */
 :root { --ctl-h: 42px; --row-h: 0px; }
 .hints div { min-height: 0; padding: 5px 2px; align-items: baseline; line-height: 1.4; }
