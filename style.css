@@ -586,3 +586,12 @@ footer.copy { text-align: center; font-size: 11px; color: var(--muted); letter-s
 #f-table td.num, #f-table th.num { white-space: nowrap; width: 1%; padding-left: 6px; padding-right: 6px; }
 #f-table td:nth-child(2) { width: auto; }
 @media (max-width: 800px) { #f-table { font-size: 14px; } #f-table td:first-child, #f-table th:first-child { padding-left: 4px; padding-right: 4px; } }
+
+/* ---------- 2026-12-06 부제 '내가 부자가 될 상인가?' ---------- */
+/* 검은 머리줄 안, 로고 바로 밑에 작은 회색 글씨 (빨간색 없이) */
+header .brand { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+header .tagline {
+  margin: 0; font-size: 12px; font-weight: 500; line-height: 1.2;
+  color: #b9b2a3; letter-spacing: 0; white-space: nowrap;
+}
+@media (max-width: 800px) { header .tagline { font-size: 11px; } }
