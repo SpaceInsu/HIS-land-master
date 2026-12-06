@@ -5,10 +5,10 @@
  *  → 나온 주소(…/exec)를 알려 주면 게임의 feedback.js / scoreboard.js 에 넣습니다.
  * 처음 한 번: 위쪽 함수 목록에서 setup 을 골라 ▶실행 (점수·순위표 탭이 생김)
  */
-const FEEDBACK_SHEET = '시트1';
+const FEEDBACK_SHEETS = ['의견', '시트1'];   // 탭 이름이 '의견'이든 '시트1'이든 찾음 (2026-12-05 사용자가 '의견'으로 바꿈)
 const SCORE_SHEET = '점수';
 const BOARD_SHEET = '순위표';
-const MAX_SCORE = 50000;           // 10라운드 × 5,000점
+const MAX_SCORE = 50000;           // 예전 10라운드 기록도 받도록 여유 (지금은 5라운드 × 5,000점)
 
 function setup() {
   const ss = SpreadsheetApp.getActive();
@@ -28,7 +28,7 @@ function setup() {
   bd.getRange('H1').setValue('요약');
   bd.getRange('H2:I4').setValues([['총 플레이', ''], ['참가자 수', ''], ['평균 점수', '']]);
   bd.getRange('I2').setFormula(`=COUNT(${SCORE_SHEET}!C:C)`);
-  bd.getRange('I3').setFormula(`=COUNTUNIQUE(FILTER(${SCORE_SHEET}!B2:B, ${SCORE_SHEET}!B2:B<>""))`);
+  bd.getRange('I3').setFormula(`=IFERROR(ROWS(UNIQUE(FILTER(${SCORE_SHEET}!B2:B, ${SCORE_SHEET}!B2:B<>""))),0)`);
   bd.getRange('I4').setFormula(`=IFERROR(ROUND(AVERAGE(${SCORE_SHEET}!C2:C)),0)`);
 }
 
@@ -75,7 +75,8 @@ function saveFeedback(d) {
   const body = clean(d.body, 2000);
   if (!body) return out({ ok: false, error: 'empty' });
   if (!tooFast('fb_', d, 10)) return out({ ok: false, error: 'too-fast' });
-  const sh = SpreadsheetApp.getActive().getSheetByName(FEEDBACK_SHEET);
+  const ss = SpreadsheetApp.getActive();
+  const sh = FEEDBACK_SHEETS.map(n => ss.getSheetByName(n)).find(Boolean) || ss.getSheets()[0];
   sh.appendRow([new Date(), body, clean(d.page, 100), clean(d.item, 200), clean(d.viewport, 20), clean(d.ua, 200), '']);
   return out({ ok: true });
 }
