@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261207f">
+<link rel="stylesheet" href="style.css?v=20261207g">
 <link rel="stylesheet" href="duel.css?v=20261207a">
 </head>
 <body>
@@ -55,8 +55,7 @@
         <div class="price" id="guess-text">5억</div>
                 <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
         <div class="ticks" aria-hidden="true"><span class="minor" style="left:28.08%"></span><span class="minor" style="left:35.44%"></span><span class="minor" style="left:45.80%"></span><span class="minor" style="left:49.74%"></span><span class="minor" style="left:53.16%"></span><span class="minor" style="left:56.17%"></span><span class="minor" style="left:86.94%"></span><span class="minor" style="left:94.30%"></span><span data-v="1" style="left:0.00%">1억</span><span data-v="2" style="left:17.72%">2억</span><span data-v="5" style="left:41.14%">5억</span><span data-v="10" style="left:58.86%">10억</span><span data-v="20" style="left:76.58%">20억</span><span data-v="50" style="left:100.00%">50억</span></div>
-        <div class="fine" aria-label="세밀 조정"><button type="button" class="ghost fine-btn" data-d="-1" aria-label="한 칸 내리기">−</button><div class="ruler" id="ruler"><b id="ruler-labels"></b><i></i></div><button type="button" class="ghost fine-btn" data-d="1" aria-label="한 칸 올리기">+</button></div>
-        <p class="fine-tip">눈금자를 좌우로 밀어 세밀 조정 · 한 칸 <b id="fine-unit">1,000만</b></p>
+        <div class="nudge"><button type="button" class="ghost fine-btn" data-d="-1">− <span class="step">1,000만</span></button><button type="button" class="ghost fine-btn" data-d="1">+ <span class="step">1,000만</span></button></div>
         <div class="row"><input type="number" id="guess-num" min="10000" max="500000" step="1000" value="50000"><span>만원</span></div>
         <div class="row"><button id="btn-submit" style="flex:1">제출</button></div>
       </div>
@@ -425,69 +424,20 @@ function setGuess(p, keepThumb) {
   $('guess-text').textContent = won(p);
   $('guess-num').value = p;
   if (!keepThumb) $('guess-range').value = toSlider(p);
-  if (rulerReady) drawRuler(p);
+  if (stepReady) showStep(p);
 }
-// ===== 세밀 조정 눈금자 =====
-// 위의 큰 바로 대충 맞추고, 아래 눈금자를 좌우로 밀어 세밀하게 맞춰요.
-// 비유: 체중계·키 입력 앱의 눈금자 휠. 바늘은 가운데 고정, 자가 손가락을 따라 움직이고 휙 밀면 미끄러지듯 더 갑니다.
-// 끝이 없는 자라서 손을 떼고 다시 밀면 계속 갈 수 있어요. 한 칸 크기는 금액대에 맞춰 자동(3억 미만 100만, 10억 미만 500만, 30억 미만 1000만, 그 위 5000만 = 약 0.3~0.5%).
-const rangeEl = $('guess-range'), ruler = $('ruler'), TICK = 10;
+// ===== 가격 맞추기: 큰 바로 대충 + 아래 −/+ 버튼으로 세밀하게 =====
+// 비유: 라디오 주파수. 다이얼(바)로 근처까지 돌리고, 버튼으로 한 칸씩 맞춤.
+// 한 칸 크기는 금액대에 맞춰 자동(3억 미만 100만, 10억 미만 500만, 30억 미만 1000만, 그 위 5000만 = 약 0.3~0.5%).
+const rangeEl = $('guess-range');
 const unitOf = p => p < 30000 ? 100 : p < 100000 ? 500 : p < 300000 ? 1000 : 5000;
 const unitText = u => u >= 10000 ? (u / 10000) + '억' : u.toLocaleString() + '만';
-let rUnit = 1000, drag = null, glide = 0;
-var rulerReady = true;
-function drawRuler(p) {
-  if (!drag) rUnit = unitOf(p);
-  const off = -(p / rUnit) * TICK;
-  const w0 = ruler.clientWidth / 2;   // 바늘(가운데) 자리에 현재 값의 눈금이 오도록
-  ruler.style.setProperty('--off', ((((off + w0) % (TICK * 10)) + TICK * 10) % (TICK * 10)).toFixed(1) + 'px');
-  // 큰 눈금(10칸마다)에 금액 이름표: 자 위의 숫자처럼
-  const big = rUnit * 10, w = ruler.clientWidth / 2, k0 = Math.ceil((p - w / TICK * rUnit) / big), k1 = Math.floor((p + w / TICK * rUnit) / big);
-  let h = '';
-  for (let k = k0; k <= k1; k++) {
-    const v = k * big; if (v < MIN_P || v > MAX_P) continue;
-    const t = v % 10000 === 0 ? (v / 10000) + '억' : (v / 10000).toFixed(v % 1000 ? 2 : 1).replace(/0$/, '') + '억';
-    h += `<span style="left:calc(50% + ${((v - p) / rUnit * TICK).toFixed(1)}px)">${t}</span>`;
-  }
-  $('ruler-labels').innerHTML = h;
-  $('fine-unit').textContent = unitText(rUnit);
-}
-const snap = p => Math.round(p / rUnit) * rUnit;
-ruler.addEventListener('pointerdown', e => {
-  cancelAnimationFrame(glide); ruler.setPointerCapture(e.pointerId);
-  rUnit = unitOf(+$('guess-num').value);
-  drag = { x: e.clientX, p: +$('guess-num').value, v: 0, lx: e.clientX, lt: e.timeStamp };
-  ruler.classList.add('on');
-});
-ruler.addEventListener('pointermove', e => {
-  if (!drag) return;
-  const dt = (e.timeStamp - drag.lt) / 1000;
-  if (dt > 0) drag.v = drag.v * 0.5 + ((e.clientX - drag.lx) / dt) * 0.5;
-  drag.lx = e.clientX; drag.lt = e.timeStamp;
-  drag.p -= (e.clientX - drag.x) / TICK * rUnit; drag.x = e.clientX;   // 자를 왼쪽으로 밀면 오른쪽(큰 값)이 바늘로 옴
-  drag.p = Math.max(MIN_P, Math.min(MAX_P, drag.p));
-  setGuess(snap(drag.p));
-});
-function endDrag(e) {
-  if (!drag) return;
-  const d = drag; drag = null; ruler.classList.remove('on');
-  // 휙 밀고 놓으면 관성으로 미끄러짐 (점점 느려지다 멈춤)
-  let v = Math.abs(d.v) > 150 && e.type === 'pointerup' && e.timeStamp - d.lt < 80 ? d.v : 0, p = d.p, last = performance.now();
-  if (!v) return setGuess(snap(p));
-  const step = now => {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    p = Math.max(MIN_P, Math.min(MAX_P, p - v * dt / TICK * rUnit));
-    v *= Math.pow(0.04, dt);   // 1초에 96% 감속
-    setGuess(snap(p));
-    if (Math.abs(v) > 30 && p > MIN_P && p < MAX_P) glide = requestAnimationFrame(step);
-  };
-  glide = requestAnimationFrame(step);
-}
-['pointerup', 'pointercancel'].forEach(t => ruler.addEventListener(t, endDrag));
+var stepReady = true;
+function showStep(p) { const t = unitText(unitOf(p)); document.querySelectorAll('.nudge .step').forEach(e => e.textContent = t); }
 // − / + 버튼: 한 칸씩, 누르고 있으면 점점 빠르게 반복
 document.querySelectorAll('.fine-btn').forEach(b => {
   let timer = null;
-  const stepOnce = () => { cancelAnimationFrame(glide); const p = +$('guess-num').value, u = unitOf(p); setGuess(Math.round(p / u) * u + (+b.dataset.d) * u); };
+  const stepOnce = () => { const p = +$('guess-num').value, u = unitOf(p); const d = +b.dataset.d; setGuess(d > 0 ? Math.floor(p / u) * u + u : Math.ceil(p / u) * u - u); };
   const stop = () => { clearTimeout(timer); timer = null; };
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); stepOnce();
@@ -497,7 +447,7 @@ document.querySelectorAll('.fine-btn').forEach(b => {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
-rangeEl.addEventListener('input', e => { cancelAnimationFrame(glide); setGuess(toPrice(+e.target.value)); });
+rangeEl.addEventListener('input', e => setGuess(toPrice(+e.target.value)));
 $('guess-num').addEventListener('change', e => setGuess(+e.target.value || MIN_P));
 
 $('btn-submit').addEventListener('click', () => {
