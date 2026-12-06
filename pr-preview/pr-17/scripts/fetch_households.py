@@ -29,6 +29,7 @@ BASIS_URLS = [  # 승인된 버전을 찾을 때까지 차례로 시도
 MAX_BASIS = int(os.environ.get("HH_MAX_CALLS", "3000"))
 DEADLINE = time.time() + 60 * float(os.environ.get("HH_MINUTES", "40"))  # 한 번 돌 때 최대 40분, 남은 건 다음 번에  # 한 번 돌 때 기본정보 최대 호출 수
 PATH = "data/households.json"
+LIMIT_HIT = False
 
 def get(url, **params):
     q = urllib.parse.urlencode({"serviceKey": KEY, **({"_type": "json"} if JSON_TYPE else {}), **params})
@@ -167,8 +168,9 @@ def main():
             kc = match.get(f"{sido}|{sgg}|{c['d']}|{c['n']}")
             if kc and (kc not in by_code or "top" not in by_code[kc]) and kc not in need:
                 need.append(kc)
-        need = need[:max(0, MAX_BASIS - calls)] if time.time() < DEADLINE else []
+        need = need[:max(0, MAX_BASIS - calls)] if time.time() < DEADLINE and not LIMIT_HIT else []
         def basis(kc):
+            if LIMIT_HIT: return kc, "하루 한도 도달 → 건너뜀"
             try:
                 its, _, body = items_of(get(basis_url, kaptCode=kc))
                 it = its[0] if its else body.get("item") or {}
@@ -176,12 +178,13 @@ def main():
                             "use": str(it.get("kaptUsedate") or "")[:8] or None, "name": it.get("kaptName"),
                             "top": int(it.get("kaptTopFloor") or it.get("ktownFlrNo") or 0) or None}  # 최고 층수
             except Exception as e:
+                if "HTTP 429" in str(e): globals()["LIMIT_HIT"] = True   # 하루 호출 한도 → 오늘은 그만
                 return kc, str(e)[:80]
         with ThreadPoolExecutor(8) as ex:
             for kc, res in ex.map(basis, need):
                 calls += 1
                 if isinstance(res, dict): by_code[kc] = res
-                else: print(f"[세대수] {kc} 실패: {res}")
+                elif not LIMIT_HIT or "429" in res: print(f"[세대수] {kc} 실패: {res}")
         for c in study["c"]:
             kc = match.get(f"{sido}|{sgg}|{c['d']}|{c['n']}")
             info = by_code.get(kc) if kc else None
