@@ -578,3 +578,11 @@ table th, table td { padding-top: 6px; padding-bottom: 6px; }
 .hints div.area { padding-top: 3px; padding-bottom: 3px; }
 .hints small { display: inline; margin: 0 0 0 4px; }
 .hints div.area span:last-child { font-size: 20px; }
+
+/* 맨 아래 작은 저작권 표기 */
+footer.copy { text-align: center; font-size: 11px; color: var(--muted); letter-spacing: .02em; padding: 0 16px 18px; opacity: .8; }
+
+/* 최종 점수표: 가격·점수 열은 좁게(한 줄), 남는 폭은 지역 열에 */
+#f-table td.num, #f-table th.num { white-space: nowrap; width: 1%; padding-left: 6px; padding-right: 6px; }
+#f-table td:nth-child(2) { width: auto; }
+@media (max-width: 800px) { #f-table { font-size: 14px; } #f-table td:first-child, #f-table th:first-child { padding-left: 4px; padding-right: 4px; } }

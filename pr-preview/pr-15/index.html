@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205a">
+<link rel="stylesheet" href="style.css?v=20261206b">
 </head>
 <body>
 <header>
@@ -86,6 +86,7 @@
     </div>
   </section>
 </main>
+<footer class="copy">© 2026 HIS. All rights reserved.</footer>
 
 <div class="modal" id="rv-modal" role="dialog" aria-modal="true" aria-label="로드뷰">
   <div class="modal-box">
@@ -482,10 +483,12 @@ $('btn-next').addEventListener('click', () => {
   if (state.i >= ROUNDS) return finish();
   show('s-round'); loadRound();
 });
+// 최종 점수표용 짧은 가격: 만원 → 'XX.XX억' (열 폭을 줄여 지역 열을 넓게)
+const eok = man => (man / 10000).toFixed(2) + '억';
 function finish() {
   $('f-total').textContent = state.total.toLocaleString() + '점';
   $('f-table').innerHTML = '<tr><th>#</th><th>지역</th><th class="num">실제</th><th class="num">내 답</th><th class="num">점수</th></tr>' +
-    state.log.map((r, k) => `<tr><td>${k + 1}</td><td>${r.q.region}</td><td class="num">${won(r.q.price)}</td><td class="num">${won(r.g)}</td><td class="num">${r.score.toLocaleString()}</td></tr>`).join('');
+    state.log.map((r, k) => `<tr><td>${k + 1}</td><td>${r.q.region}</td><td class="num">${eok(r.q.price)}</td><td class="num">${eok(r.g)}</td><td class="num">${r.score.toLocaleString()}</td></tr>`).join('');
   show('s-final');
   // 점수판(scoreboard.js)에 한 판 끝났다고 알림
   window.dispatchEvent(new CustomEvent('game:finish', { detail: { total: state.total, rounds: state.log.map(r => r.score), regions: (typeof REGIONS !== 'undefined' ? REGIONS : []).join('·') } }));
