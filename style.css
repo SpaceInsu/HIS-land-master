@@ -586,3 +586,12 @@ footer.copy { text-align: center; font-size: 11px; color: var(--muted); letter-s
 #f-table td.num, #f-table th.num { white-space: nowrap; width: 1%; padding-left: 6px; padding-right: 6px; }
 #f-table td:nth-child(2) { width: auto; }
 @media (max-width: 800px) { #f-table { font-size: 14px; } #f-table td:first-child, #f-table th:first-child { padding-left: 4px; padding-right: 4px; } }
+
+/* ---------- 2026-12-06 부제 '내가 부자가 될 상인가?' ---------- */
+/* 전단 맨 위에 연필로 적어 둔 한 줄 문구처럼: 작게, 연필색, 굵은 부분만 인주 빨강 */
+#s-start .tagline {
+  margin: 0 0 2px; font-size: 14px; font-weight: 500;
+  color: var(--muted); letter-spacing: 0;
+}
+#s-start .tagline b { color: var(--stamp); font-weight: 600; }
+@media (max-width: 800px) { #s-start .tagline { font-size: 13px; } }
