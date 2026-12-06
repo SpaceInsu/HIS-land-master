@@ -47,8 +47,8 @@
 "sido": "서울",
 "sgg": "강동구",
 "file": "서울/강동구.json",
-"complexes": 266,
-"trades": 999
+"complexes": 265,
+"trades": 998
 },
 {
 "sido": "서울",
@@ -83,7 +83,7 @@
 "sgg": "구로구",
 "file": "서울/구로구.json",
 "complexes": 231,
-"trades": 1151
+"trades": 1150
 },
 {
 "sido": "서울",
@@ -104,7 +104,7 @@
 "sgg": "도봉구",
 "file": "서울/도봉구.json",
 "complexes": 141,
-"trades": 1082
+"trades": 1081
 },
 {
 "sido": "서울",
@@ -125,7 +125,7 @@
 "sgg": "마포구",
 "file": "서울/마포구.json",
 "complexes": 166,
-"trades": 540
+"trades": 539
 },
 {
 "sido": "서울",
@@ -139,7 +139,7 @@
 "sgg": "서초구",
 "file": "서울/서초구.json",
 "complexes": 212,
-"trades": 546
+"trades": 545
 },
 {
 "sido": "서울",
@@ -174,7 +174,7 @@
 "sgg": "영등포구",
 "file": "서울/영등포구.json",
 "complexes": 191,
-"trades": 792
+"trades": 791
 },
 {
 "sido": "서울",
@@ -201,8 +201,8 @@
 "sido": "서울",
 "sgg": "중구",
 "file": "서울/중구.json",
-"complexes": 56,
-"trades": 226
+"complexes": 55,
+"trades": 224
 },
 {
 "sido": "서울",
@@ -237,7 +237,7 @@
 "sgg": "남동구",
 "file": "인천/남동구.json",
 "complexes": 216,
-"trades": 1519
+"trades": 1520
 },
 {
 "sido": "인천",
@@ -272,7 +272,7 @@
 "sgg": "영종구",
 "file": "인천/영종구.json",
 "complexes": 41,
-"trades": 482
+"trades": 481
 },
 {
 "sido": "인천",
@@ -356,7 +356,7 @@
 "sgg": "남양주시",
 "file": "경기/남양주시.json",
 "complexes": 327,
-"trades": 3816
+"trades": 3815
 },
 {
 "sido": "경기",
@@ -370,7 +370,7 @@
 "sgg": "부천시 소사구",
 "file": "경기/부천시_소사구.json",
 "complexes": 147,
-"trades": 1014
+"trades": 1015
 },
 {
 "sido": "경기",
@@ -384,7 +384,7 @@
 "sgg": "부천시 원미구",
 "file": "경기/부천시_원미구.json",
 "complexes": 232,
-"trades": 2019
+"trades": 2018
 },
 {
 "sido": "경기",
@@ -412,21 +412,21 @@
 "sgg": "수원시 권선구",
 "file": "경기/수원시_권선구.json",
 "complexes": 162,
-"trades": 2377
+"trades": 2397
 },
 {
 "sido": "경기",
 "sgg": "수원시 영통구",
 "file": "경기/수원시_영통구.json",
 "complexes": 137,
-"trades": 2549
+"trades": 2564
 },
 {
 "sido": "경기",
 "sgg": "수원시 장안구",
 "file": "경기/수원시_장안구.json",
 "complexes": 115,
-"trades": 1177
+"trades": 1183
 },
 {
 "sido": "경기",
@@ -447,7 +447,7 @@
 "sgg": "안산시 단원구",
 "file": "경기/안산시_단원구.json",
 "complexes": 71,
-"trades": 1050
+"trades": 1049
 },
 {
 "sido": "경기",
@@ -468,7 +468,7 @@
 "sgg": "안양시 동안구",
 "file": "경기/안양시_동안구.json",
 "complexes": 162,
-"trades": 1835
+"trades": 1834
 },
 {
 "sido": "경기",
@@ -524,7 +524,7 @@
 "sgg": "용인시 수지구",
 "file": "경기/용인시_수지구.json",
 "complexes": 218,
-"trades": 2147
+"trades": 2168
 },
 {
 "sido": "경기",
@@ -559,7 +559,7 @@
 "sgg": "파주시",
 "file": "경기/파주시.json",
 "complexes": 163,
-"trades": 1852
+"trades": 1853
 },
 {
 "sido": "경기",
