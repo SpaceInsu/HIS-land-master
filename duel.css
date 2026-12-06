@@ -28,3 +28,9 @@
 .duel-table td.won { background: var(--mark); }
 .duel-btns { justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 body.duel-direct #f-total, body.duel-direct #f-max { display: none; }
+/* 받은 코드로 들어가기 */
+.duel-join { max-width: 320px; margin: 14px auto 4px; }
+.duel-join label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.duel-join .row { gap: 6px; flex-wrap: nowrap; }
+.duel-join input { flex: 1; text-transform: uppercase; letter-spacing: .15em; text-align: center; font-weight: 600; }
+.duel-share-box .duel-code { font-size: 16px; padding: 4px 14px; }

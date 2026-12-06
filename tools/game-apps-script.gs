@@ -8,6 +8,7 @@
 const FEEDBACK_SHEETS = ['의견', '시트1'];   // 탭 이름이 '의견'이든 '시트1'이든 찾음 (2026-12-05 사용자가 '의견'으로 바꿈)
 const SCORE_SHEET = '점수';
 const BOARD_SHEET = '순위표';
+const DUEL_SHEET = '대결';         // 2인 대결 문제 보관 (짧은 대결 코드 → 문제 5개). 처음 쓸 때 자동으로 생김
 const MAX_SCORE = 50000;           // 예전 10라운드 기록도 받도록 여유 (지금은 5라운드 × 5,000점)
 
 function setup() {
@@ -35,6 +36,7 @@ function setup() {
 function doPost(e) {
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (d.type === 'duel') return saveDuel(d);
     return d.type === 'score' ? saveScore(d) : saveFeedback(d);
   } catch (err) {
     return out({ ok: false, error: String(err) });
@@ -44,6 +46,7 @@ function doPost(e) {
 // 순위 읽기: …/exec?action=top
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  if (p.action === 'duel') return loadDuel(p.code);
   if (p.action !== 'top') return out({ ok: true, hello: '집값 관상가' });
   const sh = SpreadsheetApp.getActive().getSheetByName(SCORE_SHEET);
   const rows = sh && sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues() : [];
@@ -69,6 +72,28 @@ function saveScore(d) {
   const sh = SpreadsheetApp.getActive().getSheetByName(SCORE_SHEET) || (setup(), SpreadsheetApp.getActive().getSheetByName(SCORE_SHEET));
   sh.appendRow([new Date(), name, score, rounds.length, clean(d.regions, 20), rounds.join(' / '), clean(d.device, 20)]);
   return out({ ok: true });
+}
+
+// 2인 대결: 게임이 만든 짧은 코드(6자)와 문제 묶음(뒤섞인 글자)을 한 줄로 보관
+function saveDuel(d) {
+  const code = String(d.code || '').toUpperCase();
+  const pool = String(d.pool || '');
+  if (!/^[A-Z2-9]{6}$/.test(code) || !pool || pool.length > 20000 || /^[=+\-@]/.test(pool)) return out({ ok: false, error: 'bad' });
+  if (!tooFast('du_', d, 5)) return out({ ok: false, error: 'too-fast' });
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(DUEL_SHEET);
+  if (!sh) { sh = ss.insertSheet(DUEL_SHEET); sh.appendRow(['만든 시각', '대결 코드', '문제(뒤섞인 글자)']); sh.setFrozenRows(1); }
+  if (sh.getLastRow() > 1 && sh.getRange(2, 2, sh.getLastRow() - 1, 1).createTextFinder(code).matchEntireCell(true).findNext()) return out({ ok: false, error: 'dup' });
+  sh.appendRow([new Date(), code, pool]);
+  return out({ ok: true });
+}
+function loadDuel(code) {
+  code = String(code || '').toUpperCase();
+  if (!/^[A-Z2-9]{6}$/.test(code)) return out({ ok: false, error: 'bad' });
+  const sh = SpreadsheetApp.getActive().getSheetByName(DUEL_SHEET);
+  const hit = sh && sh.getLastRow() > 1 && sh.getRange(2, 2, sh.getLastRow() - 1, 1).createTextFinder(code).matchEntireCell(true).findNext();
+  if (!hit) return out({ ok: false, error: 'none' });
+  return out({ ok: true, code: code, pool: String(sh.getRange(hit.getRow(), 3).getValue()) });
 }
 
 function saveFeedback(d) {
