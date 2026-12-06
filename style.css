@@ -571,6 +571,13 @@ table th, table td { padding-top: 6px; padding-bottom: 6px; }
 .card.zoom #guess-text { color: var(--stamp); }
 .card.zoom input[type=range] { --th: 30px; background-image: linear-gradient(var(--stamp), var(--stamp)), repeating-linear-gradient(90deg, #a59c8b 0 1px, transparent 1px 8px); background-size: calc((100% - var(--th)) * var(--p) / 100%) 4px, calc(100% - var(--th)) 10px; }
 .card.zoom .ticks { opacity: .25; }
+.zoom-tip .flow { display: none; }
+.card.zoom.flow .zoom-tip .on { display: none; }
+.card.zoom.flow .zoom-tip .flow { display: inline; color: var(--stamp); font-weight: 700; }
+/* 끝에 닿아 흘러가는 중: 눈금이 옆으로 흐르고, 가격 글씨가 살짝 깜빡임 */
+.card.zoom input[type=range] { --sh: 0px; background-image: linear-gradient(var(--stamp), var(--stamp)), repeating-linear-gradient(90deg, #a59c8b var(--sh) calc(var(--sh) + 1px), transparent calc(var(--sh) + 1px) calc(var(--sh) + 8px)); }
+.card.zoom.flow #guess-text { animation: flowpulse .5s ease-in-out infinite alternate; }
+@keyframes flowpulse { to { opacity: .55; } }
 /* 매물 정보 줄: 작은 설명을 같은 줄에 붙여 줄 높이 절반으로 */
 :root { --ctl-h: 42px; --row-h: 0px; }
 .hints div { min-height: 0; padding: 5px 2px; align-items: baseline; line-height: 1.4; }

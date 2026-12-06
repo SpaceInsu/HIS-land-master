@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261206b">
+<link rel="stylesheet" href="style.css?v=20261206s">
 <link rel="stylesheet" href="duel.css?v=20261205b">
 </head>
 <body>
@@ -53,7 +53,7 @@
         <div class="row"><button class="ghost" id="btn-rv" style="flex:1">로드뷰로 동네 둘러보기</button></div>
         <h3>내 예상 가격</h3>
         <div class="price" id="guess-text">5억</div>
-        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 손을 떼면 끝</span></p>
+        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 손을 떼면 끝</span><span class="flow"></span></p>
         <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
         <div class="ticks" aria-hidden="true"><span class="minor" style="left:28.08%"></span><span class="minor" style="left:35.44%"></span><span class="minor" style="left:45.80%"></span><span class="minor" style="left:49.74%"></span><span class="minor" style="left:53.16%"></span><span class="minor" style="left:56.17%"></span><span class="minor" style="left:86.94%"></span><span class="minor" style="left:94.30%"></span><span data-v="1" style="left:0.00%">1억</span><span data-v="2" style="left:17.72%">2억</span><span data-v="5" style="left:41.14%">5억</span><span data-v="10" style="left:58.86%">10억</span><span data-v="20" style="left:76.58%">20억</span><span data-v="50" style="left:100.00%">50억</span></div>
         <div class="row"><input type="number" id="guess-num" min="10000" max="500000" step="1000" value="50000"><span>만원</span></div>
@@ -432,15 +432,53 @@ const ZOOM = 10, HOLD_MS = 450;
 let zoom = null, holdTimer = null, holdX = 0, holdY = 0;
 const rangeEl = $('guess-range'), priceBox = rangeEl.closest('.card');
 function zoomOn() {
-  zoom = { v0: +rangeEl.value, p0: +$('guess-num').value };
+  zoom = { v0: +rangeEl.value, p0: +$('guess-num').value, sh: 0 };
   priceBox.classList.add('zoom');
   if (navigator.vibrate) navigator.vibrate(15);
+  edgeCheck();
 }
 function zoomOff() {
   clearTimeout(holdTimer); holdTimer = null;
   if (!zoom) return;
-  zoom = null; priceBox.classList.remove('zoom');
+  zoom = null; priceBox.classList.remove('zoom', 'flow');
+  rangeEl.style.removeProperty('--sh');
   setGuess(+$('guess-num').value);   // 손잡이를 실제 가격 자리로
+}
+// 돋보기 상태에서 손잡이가 끝에 닿으면: 자가 그 방향으로 흘러가요.
+// 비유: 문서 끝에서 마우스를 끌고 있으면 화면이 저절로 스크롤되는 것처럼.
+// 끝에 오래 대고 있을수록 점점 빨라지고, 손잡이를 끝에서 떼어 안쪽으로 오면 멈춰요.
+const zoomPrice = v => zoom.p0 * Math.pow(MAX_P / MIN_P, (v - zoom.v0) / 1000 / ZOOM);
+function edgeCheck() {
+  if (!zoom) return;
+  const v = +rangeEl.value, dir = v >= 995 ? 1 : v <= 5 ? -1 : 0;
+  if (dir === (zoom.flow && zoom.flow.dir || 0)) return;
+  zoom.flow = dir ? { dir, t0: performance.now(), last: performance.now() } : null;
+  priceBox.classList.toggle('flow', !!dir);
+  if (dir) {
+    priceBox.querySelector('.zoom-tip .flow').textContent = dir > 0 ? '끝까지 왔어요 · 대고 있으면 계속 올라가요 ▶▶' : '◀◀ 끝까지 왔어요 · 대고 있으면 계속 내려가요';
+    if (navigator.vibrate) navigator.vibrate(10);
+    requestAnimationFrame(flowStep);
+  }
+}
+function flowStep(now) {
+  const f = zoom && zoom.flow; if (!f) return;
+  const dt = Math.min(0.05, (now - f.last) / 1000), t = (now - f.t0) / 1000; f.last = now;
+  // 처음엔 천천히(1초에 약 6%), 점점 빨라져 3초쯤이면 몇 배씩 움직임
+  const speed = Math.min(4000, 150 * Math.pow(1 + t, 2));
+  const v = +rangeEl.value, next = zoom.v0 - f.dir * speed * dt;
+  const p = zoom.p0 * Math.pow(MAX_P / MIN_P, (v - next) / 1000 / ZOOM);
+  if (p >= MAX_P || p <= MIN_P) {   // 1억·50억 끝에 닿으면 멈춤 (기준점도 그 자리에 맞춤)
+    const lim = p >= MAX_P ? MAX_P : MIN_P;
+    zoom.v0 = v; zoom.p0 = lim; setGuess(lim, true);
+    priceBox.querySelector('.zoom-tip .flow').textContent = lim === MAX_P ? '50억, 가장 끝이에요' : '1억, 가장 끝이에요';
+    zoom.flow = { dir: f.dir, t0: f.t0, last: now, stop: true };
+    return;
+  }
+  zoom.v0 = next;
+  setGuess(Math.round(p / 100) * 100, true);
+  zoom.sh = (zoom.sh - f.dir * Math.min(speed * 0.3, 240) * dt + 800) % 8;   // 눈금이 흘러가는 모습
+  rangeEl.style.setProperty('--sh', zoom.sh.toFixed(2) + 'px');
+  requestAnimationFrame(flowStep);
 }
 function armHold(x, y) {
   clearTimeout(holdTimer); holdX = x; holdY = y;
@@ -458,8 +496,9 @@ rangeEl.addEventListener('contextmenu', e => e.preventDefault());   // 휴대폰
 rangeEl.addEventListener('input', e => {
   const v = +e.target.value;
   if (zoom) {
-    const p = zoom.p0 * Math.pow(MAX_P / MIN_P, (v - zoom.v0) / 1000 / ZOOM);
-    return setGuess(Math.round(p / 100) * 100, true);
+    edgeCheck();
+    if (zoom.flow && zoom.flow.stop) return;
+    return setGuess(Math.round(zoomPrice(v) / 100) * 100, true);
   }
   setGuess(toPrice(v));
 });
