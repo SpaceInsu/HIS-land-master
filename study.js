@@ -268,19 +268,18 @@ function renderLegend() {
   let ticks = [];
   if (a.length && S.scale === 'fixed') {
     const [lo, hi] = fixedRange();
-    ticks = [[0, `${f(lo)} 이하`], ...S.breaks.map(v => [colorT(v), f(v)]), [1, `${f(hi)} 이상`]];
+    ticks = [[0, `~${f(lo)}`], ...S.breaks.filter((v, k) => k % 2 === 1).map(v => [colorT(v), f(v)]), [1, `${f(hi)}~`]];
   } else if (a.length) {
     const q = k => a[Math.round((a.length - 1) * k)];
     ticks = (a.length >= 5 ? [0, 0.25, 0.5, 0.75, 1] : a.length > 1 ? [0, 1] : [0.5]).map(k => [k, f(q(k))]);
-    if (a.length > 1) { ticks[0][1] += ' (가장 쌈)'; ticks[ticks.length - 1][1] += ' (가장 비쌈)'; }
   }
   const scaleHtml = ticks.length
     ? `<div class="lg-grad"><i style="background:${gradCss('to top')}"></i><ul>${ticks.map(([t, txt]) => `<li style="bottom:${(t * 100).toFixed(1)}%">${txt}</li>`).join('')}</ul></div>`
     : '<ul><li>이 평수 거래가 없어요</li></ul>';
   $('legend').innerHTML = `<b>${esc(b.label)} ${b.perPy ? '전용 1평당 가격' : '가격'}</b>
-    <small>${S.scale === 'rank' ? '이 지역 안 순서대로 연하게 → 진하게' : '금액에 따라 연하게 → 진하게 (다른 지역과 비교용)'}</small>
+    <small>${S.scale === 'rank' ? '이 지역 안에서 진할수록 비쌈' : '금액 기준 · 진할수록 비쌈'}</small>
     ${scaleHtml}
-    ${S.showEmpty ? '<div class="lg-empty"><i></i>이 평수 거래 없음</div>' : ''}
+    ${S.showEmpty ? '<div class="lg-empty"><i></i>거래 없음</div>' : ''}
     <div class="lg-size"><span style="--z:0"></span><span style="--z:.5"></span><span style="--z:1"></span>평수 <small>(클수록 넓은 평)</small></div>`;
 }
 
