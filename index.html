@@ -53,7 +53,7 @@
         <div class="row"><button class="ghost" id="btn-rv" style="flex:1">로드뷰로 동네 둘러보기</button></div>
         <h3>내 예상 가격</h3>
         <div class="price" id="guess-text">5억</div>
-        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 손을 떼면 끝</span><span class="flow"></span></p>
+        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 천천히=촘촘, 빠르게=크게</span><span class="flow"></span></p>
         <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
         <div class="ticks" aria-hidden="true"><span class="minor" style="left:28.08%"></span><span class="minor" style="left:35.44%"></span><span class="minor" style="left:45.80%"></span><span class="minor" style="left:49.74%"></span><span class="minor" style="left:53.16%"></span><span class="minor" style="left:56.17%"></span><span class="minor" style="left:86.94%"></span><span class="minor" style="left:94.30%"></span><span data-v="1" style="left:0.00%">1억</span><span data-v="2" style="left:17.72%">2억</span><span data-v="5" style="left:41.14%">5억</span><span data-v="10" style="left:58.86%">10억</span><span data-v="20" style="left:76.58%">20억</span><span data-v="50" style="left:100.00%">50억</span></div>
         <div class="row"><input type="number" id="guess-num" min="10000" max="500000" step="1000" value="50000"><span>만원</span></div>
@@ -426,66 +426,71 @@ function setGuess(p, keepThumb) {
   if (!keepThumb) $('guess-range').value = toSlider(p);
 }
 // ===== 가격 슬라이더 길게 누르기 = 돋보기 (세밀 조정) =====
-// 손잡이를 0.45초 가만히 누르고 있으면, 그 자리를 기준으로 10배 촘촘하게 움직여요(100만원 단위).
-// 비유: 자를 돋보기로 확대해서 눈금 사이를 재는 것. 손을 떼면 원래 자로 돌아옵니다.
-const ZOOM = 10, HOLD_MS = 450;
+// 손잡이를 0.45초 가만히 누르고 있으면 돋보기 모드. 이때는 끄는 "빠르기"에 따라 움직이는 양이 달라져요.
+// 비유: 마우스 감도처럼, 천천히 끌면 10배 촘촘(100만원 단위), 휙 끌면 원래 자처럼 크게.
+// 손잡이가 끝에 닿으면 자가 그 방향으로 흘러가고(대고 있을수록 빨라짐), 손을 떼면 원래 자로 돌아옵니다.
+const ZOOM = 10, HOLD_MS = 450, LOG_R = Math.log(MAX_P / MIN_P);
+const SLOW_PX = 120, FAST_PX = 900;   // 손가락 빠르기(초당 px): 이보다 느리면 가장 세밀, 빠르면 원래 자
 let zoom = null, holdTimer = null, holdX = 0, holdY = 0;
+let velo = 0, lastMX = null, lastMT = 0;
 const rangeEl = $('guess-range'), priceBox = rangeEl.closest('.card');
+const setZoomP = p => { zoom.p = Math.max(MIN_P, Math.min(MAX_P, p)); setGuess(Math.round(zoom.p / 100) * 100, true); };
 function zoomOn() {
-  zoom = { v0: +rangeEl.value, p0: +$('guess-num').value, sh: 0 };
+  zoom = { lastV: +rangeEl.value, p: +$('guess-num').value, sh: 0 };
   priceBox.classList.add('zoom');
   if (navigator.vibrate) navigator.vibrate(15);
   edgeCheck();
 }
 function zoomOff() {
-  clearTimeout(holdTimer); holdTimer = null;
+  clearTimeout(holdTimer); holdTimer = null; lastMX = null; velo = 0;
   if (!zoom) return;
   zoom = null; priceBox.classList.remove('zoom', 'flow');
   rangeEl.style.removeProperty('--sh');
   setGuess(+$('guess-num').value);   // 손잡이를 실제 가격 자리로
 }
-// 돋보기 상태에서 손잡이가 끝에 닿으면: 자가 그 방향으로 흘러가요.
-// 비유: 문서 끝에서 마우스를 끌고 있으면 화면이 저절로 스크롤되는 것처럼.
-// 끝에 오래 대고 있을수록 점점 빨라지고, 손잡이를 끝에서 떼어 안쪽으로 오면 멈춰요.
-const zoomPrice = v => zoom.p0 * Math.pow(MAX_P / MIN_P, (v - zoom.v0) / 1000 / ZOOM);
+// 지금 손가락 빠르기 → 배율 (0.1 = 10배 세밀 ~ 1 = 원래 자)
+function gain() {
+  const k = Math.max(0, Math.min(1, (velo - SLOW_PX) / (FAST_PX - SLOW_PX)));
+  return 1 / ZOOM + (1 - 1 / ZOOM) * k * k;
+}
 function edgeCheck() {
   if (!zoom) return;
   const v = +rangeEl.value, dir = v >= 995 ? 1 : v <= 5 ? -1 : 0;
-  if (dir === (zoom.flow && zoom.flow.dir || 0)) return;
+  if (dir === (zoom.flow ? zoom.flow.dir : 0)) return;
   zoom.flow = dir ? { dir, t0: performance.now(), last: performance.now() } : null;
   priceBox.classList.toggle('flow', !!dir);
   if (dir) {
-    priceBox.querySelector('.zoom-tip .flow').textContent = dir > 0 ? '끝까지 왔어요 · 대고 있으면 계속 올라가요 ▶▶' : '◀◀ 끝까지 왔어요 · 대고 있으면 계속 내려가요';
+    priceBox.querySelector('.zoom-tip .flow').textContent = dir > 0 ? '끝까지 왔어요 · 대고 있으면 점점 빨리 올라가요 ▶▶' : '◀◀ 끝까지 왔어요 · 대고 있으면 점점 빨리 내려가요';
     if (navigator.vibrate) navigator.vibrate(10);
-    requestAnimationFrame(flowStep);
+    const f = zoom.flow; requestAnimationFrame(now => flowStep(now, f));
   }
 }
-function flowStep(now) {
-  const f = zoom && zoom.flow; if (!f) return;
+function flowStep(now, f) {
+  if (!zoom || zoom.flow !== f) return;   // 끝에서 벗어났거나 새 흐름이 시작됨
   const dt = Math.min(0.05, (now - f.last) / 1000), t = (now - f.t0) / 1000; f.last = now;
-  // 처음엔 천천히(1초에 약 6%), 점점 빨라져 3초쯤이면 몇 배씩 움직임
-  const speed = Math.min(4000, 150 * Math.pow(1 + t, 2));
-  const v = +rangeEl.value, next = zoom.v0 - f.dir * speed * dt;
-  const p = zoom.p0 * Math.pow(MAX_P / MIN_P, (v - next) / 1000 / ZOOM);
-  if (p >= MAX_P || p <= MIN_P) {   // 1억·50억 끝에 닿으면 멈춤 (기준점도 그 자리에 맞춤)
-    const lim = p >= MAX_P ? MAX_P : MIN_P;
-    zoom.v0 = v; zoom.p0 = lim; setGuess(lim, true);
-    priceBox.querySelector('.zoom-tip .flow').textContent = lim === MAX_P ? '50억, 가장 끝이에요' : '1억, 가장 끝이에요';
-    zoom.flow = { dir: f.dir, t0: f.t0, last: now, stop: true };
+  // 대고 있는 시간에 따라 점점 빨라짐: 0.5초면 약 1.3배, 1초면 약 2.8배, 2초면 1억↔50억 전체를 지나감
+  const rate = Math.min(1.5, 0.06 * Math.pow(1 + 2 * t, 2));   // 1초에 '원래 자 전체'의 몇 배
+  setZoomP(zoom.p * Math.exp(f.dir * rate * LOG_R * dt));
+  if (zoom.p >= MAX_P || zoom.p <= MIN_P) {   // 1억·50억 끝에 닿으면 멈춤
+    priceBox.querySelector('.zoom-tip .flow').textContent = zoom.p >= MAX_P ? '50억, 가장 끝이에요' : '1억, 가장 끝이에요';
     return;
   }
-  zoom.v0 = next;
-  setGuess(Math.round(p / 100) * 100, true);
-  zoom.sh = (zoom.sh - f.dir * Math.min(speed * 0.3, 240) * dt + 800) % 8;   // 눈금이 흘러가는 모습
+  zoom.sh = (zoom.sh - f.dir * Math.min(rate * 600, 240) * dt + 800) % 8;   // 눈금이 흘러가는 모습
   rangeEl.style.setProperty('--sh', zoom.sh.toFixed(2) + 'px');
-  requestAnimationFrame(flowStep);
+  requestAnimationFrame(t => flowStep(t, f));
 }
 function armHold(x, y) {
   clearTimeout(holdTimer); holdX = x; holdY = y;
   holdTimer = setTimeout(() => { holdTimer = null; if (!zoom) zoomOn(); }, HOLD_MS);
 }
-rangeEl.addEventListener('pointerdown', e => armHold(e.clientX, e.clientY));
+rangeEl.addEventListener('pointerdown', e => { armHold(e.clientX, e.clientY); lastMX = e.clientX; lastMT = e.timeStamp; velo = 0; });
 rangeEl.addEventListener('pointermove', e => {
+  // 손가락 빠르기 재기 (최근 움직임에 무게를 둔 평균)
+  if (lastMX !== null && e.timeStamp > lastMT) {
+    const inst = Math.abs(e.clientX - lastMX) / ((e.timeStamp - lastMT) / 1000);
+    velo = velo * 0.6 + Math.min(inst, 4000) * 0.4;
+  }
+  lastMX = e.clientX; lastMT = e.timeStamp;
   if (zoom || !holdTimer) return;
   // 움직이는 중이면 타이머 다시: 끌다가 멈춰서 누르고 있으면 그때 돋보기
   if (Math.abs(e.clientX - holdX) > 4 || Math.abs(e.clientY - holdY) > 4) armHold(e.clientX, e.clientY);
@@ -496,9 +501,10 @@ rangeEl.addEventListener('contextmenu', e => e.preventDefault());   // 휴대폰
 rangeEl.addEventListener('input', e => {
   const v = +e.target.value;
   if (zoom) {
+    const dv = v - zoom.lastV; zoom.lastV = v;
+    if (dv) setZoomP(zoom.p * Math.exp(dv / 1000 * LOG_R * gain()));
     edgeCheck();
-    if (zoom.flow && zoom.flow.stop) return;
-    return setGuess(Math.round(zoomPrice(v) / 100) * 100, true);
+    return;
   }
   setGuess(toPrice(v));
 });
