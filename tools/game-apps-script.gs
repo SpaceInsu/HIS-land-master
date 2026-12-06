@@ -28,7 +28,7 @@ function setup() {
   bd.getRange('H1').setValue('요약');
   bd.getRange('H2:I4').setValues([['총 플레이', ''], ['참가자 수', ''], ['평균 점수', '']]);
   bd.getRange('I2').setFormula(`=COUNT(${SCORE_SHEET}!C:C)`);
-  bd.getRange('I3').setFormula(`=COUNTUNIQUE(FILTER(${SCORE_SHEET}!B2:B, ${SCORE_SHEET}!B2:B<>""))`);
+  bd.getRange('I3').setFormula(`=IFERROR(ROWS(UNIQUE(FILTER(${SCORE_SHEET}!B2:B, ${SCORE_SHEET}!B2:B<>""))),0)`);
   bd.getRange('I4').setFormula(`=IFERROR(ROUND(AVERAGE(${SCORE_SHEET}!C2:C)),0)`);
 }
 
