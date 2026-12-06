@@ -133,7 +133,12 @@ def main():
         print("[세대수] data/study 가 없어 건너뜀"); return
     code_of = {(sido, sgg): code for code, sido, sgg in REGIONS}
     calls = 0
-    for reg in idx["regions"]:
+    # 게임에 나오는 단지(questions.json)부터 먼저 받고, 남은 호출로 공부하기 단지 전체를 채움 (하루 한도가 있어서)
+    try:
+        GAME = {f"{q['sido']}|{q['sgg']}|{q['dong']}|{q['name']}" for q in json.load(open("data/questions.json", encoding="utf-8"))["items"]}
+    except Exception:
+        GAME = set()
+    for reg, first in [(r, True) for r in idx["regions"]] + [(r, False) for r in idx["regions"]]:
         sido, sgg = reg["sido"], reg["sgg"]
         code = code_of.get((sido, sgg))
         path = os.path.join("data/study", reg["file"])
@@ -165,7 +170,9 @@ def main():
         # 세대수 받기 (아직 모르는 단지코드만) — 8곳에 동시에 물어봐서 빠르게, 시간 한도 넘으면 멈춤
         need = []
         for c in study["c"]:
-            kc = match.get(f"{sido}|{sgg}|{c['d']}|{c['n']}")
+            key = f"{sido}|{sgg}|{c['d']}|{c['n']}"
+            if first and key not in GAME: continue
+            kc = match.get(key)
             if kc and (kc not in by_code or "top" not in by_code[kc]) and kc not in need:
                 need.append(kc)
         need = need[:max(0, MAX_BASIS - calls)] if time.time() < DEADLINE and not LIMIT_HIT else []
@@ -194,7 +201,7 @@ def main():
                 if info.get("top"): c["tf"] = info["top"]
         json.dump(study, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
         json.dump(cache, open(PATH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))  # 중간 저장
-        print(f"[세대수] {sido} {sgg}: 이번 {len(need)}곳 조회 · 누적 호출 {calls}", flush=True)
+        if need: print(f"[세대수] {'게임' if first else '전체'} {sido} {sgg}: 이번 {len(need)}곳 조회 · 누적 호출 {calls}", flush=True)
     json.dump(cache, open(PATH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     build_study.apply_questions()
     got = sum(1 for v in match.values() if v and by_code.get(v, {}).get("h"))
