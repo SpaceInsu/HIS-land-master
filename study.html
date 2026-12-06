@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css?v=20261206b">
-<link rel="stylesheet" href="study.css?v=20261201a">
+<link rel="stylesheet" href="study.css?v=20261206b">
 </head>
 <body class="study">
 <header>
@@ -23,10 +23,14 @@
     <div class="f-row">
       <label class="f-sel"><span>지역</span>
         <select id="sel-sido" aria-label="시도"></select>
-        <select id="sel-sgg" aria-label="시군구"></select>
       </label>
-      <div class="f-meta" id="meta">자료 불러오는 중…</div>
+      <div class="f-meta" id="sgg-sum"></div>
     </div>
+    <div class="f-row f-sgg">
+      <span class="f-label">시군구</span>
+      <div class="chips sgg-chips" id="sggs" aria-label="시군구 (여러 곳 고르기)"></div>
+    </div>
+    <div class="f-row"><div class="f-meta" id="meta">자료 불러오는 중…</div></div>
     <div class="f-row">
       <span class="f-label">평수</span>
       <div class="chips" id="bands" role="radiogroup" aria-label="평수 구간"></div>
@@ -48,29 +52,23 @@
       <div class="map-msg" id="map-msg"></div>
     </div>
 
-    <!-- 펼쳐보기: 단지를 누르면 여기 매물 전단이 열림 -->
-    <aside class="card detail" id="detail" aria-live="polite">
-      <div class="detail-empty">
-        <div class="stamp-sm" aria-hidden="true">공부<br>노트</div>
-        <h3>지도에서 단지를 눌러 보세요</h3>
-        <p>같은 평수끼리 가격을 색으로 칠했어요. <b>진할수록 비싼 단지</b>예요.<br>
-        단지를 누르면 평수별 거래 내역, 언덕, 초등학교, 역세권, 세대수를 펼쳐 볼 수 있어요.</p>
-      </div>
-    </aside>
-  </div>
-
-  <!-- 표로 보기 (지도와 같은 내용) -->
-  <section class="card list-card">
-    <div class="list-head">
-      <h3 id="list-title">이 평수 가격 순위</h3>
-      <span class="f-meta" id="list-meta"></span>
+    <!-- 오른쪽: 가격 순위 목록. 단지를 누르면 그 자리에 매물 전단(펼쳐보기)이 열림 -->
+    <div class="side">
+      <aside class="card detail" id="detail" aria-live="polite"></aside>
+      <section class="card list-card">
+        <div class="list-head">
+          <h3 id="list-title">이 평수 가격 순위</h3>
+          <span class="f-meta" id="list-meta"></span>
+        </div>
+        <div class="table-wrap"><table class="rank" id="rank"></table></div>
+      </section>
     </div>
-    <div class="table-wrap"><table class="rank" id="rank"></table></div>
-  </section>
+    <p class="map-note">같은 평수끼리 가격을 색으로 칠했어요. <b>빨갈수록 비싼 단지</b>, 동그라미가 클수록 넓은 평수예요. 지도나 목록에서 단지를 누르면 평수별 거래, 언덕, 초등학교, 역세권, 세대수를 볼 수 있어요.</p>
+  </div>
 </main>
 <footer class="copy">© 2026 HIS. All rights reserved.</footer>
 <script src="lines.js?v=20261201a"></script>
-<script src="study.js?v=20261205a"></script>
+<script src="study.js?v=20261206b"></script>
 <script src="feedback.js?v=20261206a" defer></script>
 </body>
 </html>
