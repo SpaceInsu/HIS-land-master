@@ -38,26 +38,31 @@
 /* 지도 + 펼쳐보기 */
 .study-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 12px 20px; margin: 20px 0; align-items: start; }
 /* 오른쪽 칸: 지도 높이만큼, 목록은 안에서 스크롤. 단지를 고르면 전단이 위에, 목록은 아래로 줄어듦 */
-.side { display: flex; flex-direction: column; gap: 14px; height: 640px; }
+.side { display: flex; flex-direction: column; gap: 14px; height: auto; min-height: 640px; }
 .side .detail { flex: 0 1 auto; max-height: 62%; position: static; }
 .side .detail:not(.open) { display: none; }
-.side .list-card { flex: 1 1 0; min-height: 200px; display: flex; flex-direction: column; }
-.side .table-wrap { flex: 1; max-height: none; }
+.side .list-card { flex: 1 1 0; min-height: auto; display: flex; flex-direction: column; }
+.side .table-wrap { flex: 1 1 0; max-height: none; min-height: 312px; } /* 순위 5줄은 항상 보이게: 머리줄 + 5줄 */
 .map-note { grid-column: 1; margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .map-note b { color: var(--stamp); }
 #mapbox.study-map { height: 640px; }
 .legend {
   position: absolute; left: 10px; bottom: 10px; z-index: 5;
-  padding: 10px 12px; font-size: 12px; box-shadow: 3px 3px 0 var(--ink);
-  max-width: 220px;
+  padding: 8px 10px; font-size: 11px; box-shadow: 3px 3px 0 var(--ink);
+  max-width: 170px;
 }
 .legend b { display: block; font-size: 13px; }
-.legend small { display: block; color: var(--muted); margin: 2px 0 6px; }
+.legend small { display: block; color: var(--muted); margin: 1px 0 2px; font-size: 10.5px; }
 .legend ul { list-style: none; margin: 0; padding: 0; }
 .legend li, .lg-empty { display: flex; align-items: center; gap: 6px; padding: 1px 0; font-weight: 600; }
 .legend i { width: 22px; height: 12px; border: 1px solid var(--ink); flex: none; }
-.lg-empty { margin-top: 4px; color: var(--muted); font-weight: 500; }
-.lg-empty i { background: #b7ae9c; width: 10px; height: 10px; border-radius: 50%; margin: 0 6px; }
+.legend .lg-grad { position: relative; display: flex; gap: 8px; height: 88px; margin: 6px 0 8px; }
+.legend .lg-grad > i { width: 10px; height: 100%; }
+.legend .lg-grad ul { position: relative; flex: 1; min-width: 44px; }
+.legend .lg-grad li { position: absolute; left: 0; transform: translateY(50%); padding: 0; white-space: nowrap; font-size: 11px; }
+.legend .lg-grad li::before { content: ""; width: 5px; border-top: 1px solid var(--ink); margin-left: -8px; margin-right: 3px; }
+.lg-empty { margin-top: 2px; color: var(--muted); font-weight: 500; font-size: 10.5px; white-space: nowrap; }
+.legend .lg-empty i { background: #b7ae9c; width: 8px; height: 8px; border-radius: 50%; margin: 0 1px; }
 .map-msg {
   position: absolute; top: 10px; left: 10px; z-index: 6;
   background: var(--mark); border: 2px solid var(--ink); padding: 6px 10px; font-size: 13px; font-weight: 700;
@@ -84,8 +89,8 @@
 #kakaomap .pin:not(.empty) { font-size: calc(10.5px + var(--z, .5) * 4px); padding: calc(1px + var(--z, .5) * 2px) calc(4px + var(--z, .5) * 4px); }
 #kakaomap .pin.empty { width: calc(6px + var(--z, .5) * 8px); height: calc(6px + var(--z, .5) * 8px); }
 .far #kakaomap .pin:not(.empty) { padding: 0; }
-.lg-size small { font-size: 11px; }
-.lg-size { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--muted); font-weight: 500; }
+.lg-size small { display: none; }
+.lg-size { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 10.5px; white-space: nowrap; color: var(--muted); font-weight: 500; }
 .lg-size span { display: inline-block; width: calc(7px + var(--z) * 13px); height: calc(7px + var(--z) * 13px); border-radius: 50%; border: 1.5px solid var(--ink); background: #f07e68; flex: none; }
 .lg-size span:last-of-type { margin-right: 4px; }
 
@@ -145,9 +150,10 @@ table.rank .dot { flex: none; display: inline-block; width: 10px; height: 10px; 
   .chip.sm { font-size: 12.5px; padding: 4px 8px; }
   header h1 small { display: none; }
   .study-grid { grid-template-columns: 1fr; }
-  .side { height: auto; }
+  .side { height: auto; min-height: 0; }
+  .side .list-card { flex: none; }
   .side .detail { max-height: none; }
-  .side .table-wrap { max-height: 420px; }
+  .side .table-wrap { flex: none; max-height: 420px; }
   .map-note { grid-row: 2; }
   #mapbox.study-map { height: 62vh; min-height: 380px; }
   .detail { position: static; max-height: none; }
@@ -155,6 +161,9 @@ table.rank .dot { flex: none; display: inline-block; width: 10px; height: 10px; 
   .legend small { display: none; }
   .legend b { font-size: 12px; margin-bottom: 3px; }
   .legend i { width: 14px; height: 10px; }
+  .legend .lg-grad { height: 70px; }
+  .legend .lg-grad > i { width: 8px; height: 100%; }
+  .legend .lg-grad li { font-size: 10.5px; }
   table.rank td:nth-child(4), table.rank th:nth-child(4), table.rank td:nth-child(5), table.rank th:nth-child(5) { display: none; }
   .f-sel select { font-size: 14px; padding: 6px 8px; }
   .chip { font-size: 13px; padding: 5px 8px; }
