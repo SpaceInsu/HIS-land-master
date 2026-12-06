@@ -11,6 +11,7 @@
 """
 import xml.etree.ElementTree as ET
 import difflib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 JSON_TYPE = True
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,15 +26,17 @@ BASIS_URLS = [  # 승인된 버전을 찾을 때까지 차례로 시도
     "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5",  # 2026-11 시험: 이것만 응답함
     "https://apis.data.go.kr/1613000/AptBasisInfoServiceV4/getAphusBassInfoV4",
 ]
-MAX_BASIS = int(os.environ.get("HH_MAX_CALLS", "3000"))  # 한 번 돌 때 기본정보 최대 호출 수
+MAX_BASIS = int(os.environ.get("HH_MAX_CALLS", "3000"))
+DEADLINE = time.time() + 60 * float(os.environ.get("HH_MINUTES", "40"))  # 한 번 돌 때 최대 40분, 남은 건 다음 번에  # 한 번 돌 때 기본정보 최대 호출 수
 PATH = "data/households.json"
+LIMIT_HIT = False
 
 def get(url, **params):
     q = urllib.parse.urlencode({"serviceKey": KEY, **({"_type": "json"} if JSON_TYPE else {}), **params})
     req = urllib.request.Request(f"{url}?{q}", headers={**UA, "Accept": "application/json"})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=20) as r:
                 body = r.read()
             break
         except urllib.error.HTTPError as e:
@@ -159,24 +162,39 @@ def main():
                     if cands is kapts: s -= 0.1  # 같은 동에서 못 찾았으면 감점
                     if s > score: best, score = k, s
                 match[f"{sido}|{sgg}|{c['d']}|{c['n']}"] = best["kaptCode"] if best and score >= 0.72 else ""
-        # 세대수 받기 (아직 모르는 단지코드만)
+        # 세대수 받기 (아직 모르는 단지코드만) — 8곳에 동시에 물어봐서 빠르게, 시간 한도 넘으면 멈춤
+        need = []
         for c in study["c"]:
             kc = match.get(f"{sido}|{sgg}|{c['d']}|{c['n']}")
-            if kc and (kc not in by_code or "top" not in by_code[kc]) and calls < MAX_BASIS:
-                try:
-                    its, _, body = items_of(get(basis_url, kaptCode=kc)); calls += 1
-                    it = its[0] if its else body.get("item") or {}
-                    by_code[kc] = {"h": int(it.get("kaptdaCnt") or 0) or None, "dong": int(it.get("kaptDongCnt") or 0) or None,
-                                   "use": str(it.get("kaptUsedate") or "")[:8] or None, "name": it.get("kaptName"),
-                                   "top": int(it.get("kaptTopFloor") or it.get("ktownFlrNo") or 0) or None}  # 최고 층수
-                except Exception as e:
-                    print(f"[세대수] {kc} 실패: {str(e)[:80]}"); calls += 1
+            if kc and (kc not in by_code or "top" not in by_code[kc]) and kc not in need:
+                need.append(kc)
+        need = need[:max(0, MAX_BASIS - calls)] if time.time() < DEADLINE and not LIMIT_HIT else []
+        def basis(kc):
+            if LIMIT_HIT: return kc, "하루 한도 도달 → 건너뜀"
+            try:
+                its, _, body = items_of(get(basis_url, kaptCode=kc))
+                it = its[0] if its else body.get("item") or {}
+                return kc, {"h": int(it.get("kaptdaCnt") or 0) or None, "dong": int(it.get("kaptDongCnt") or 0) or None,
+                            "use": str(it.get("kaptUsedate") or "")[:8] or None, "name": it.get("kaptName"),
+                            "top": int(it.get("kaptTopFloor") or it.get("ktownFlrNo") or 0) or None}  # 최고 층수
+            except Exception as e:
+                if "HTTP 429" in str(e): globals()["LIMIT_HIT"] = True   # 하루 호출 한도 → 오늘은 그만
+                return kc, str(e)[:80]
+        with ThreadPoolExecutor(8) as ex:
+            for kc, res in ex.map(basis, need):
+                calls += 1
+                if isinstance(res, dict): by_code[kc] = res
+                elif not LIMIT_HIT or "429" in res: print(f"[세대수] {kc} 실패: {res}")
+        for c in study["c"]:
+            kc = match.get(f"{sido}|{sgg}|{c['d']}|{c['n']}")
             info = by_code.get(kc) if kc else None
             if info and info.get("h"):
                 c["h"] = info["h"]
                 if info.get("dong"): c["dc"] = info["dong"]
                 if info.get("top"): c["tf"] = info["top"]
         json.dump(study, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        json.dump(cache, open(PATH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))  # 중간 저장
+        print(f"[세대수] {sido} {sgg}: 이번 {len(need)}곳 조회 · 누적 호출 {calls}", flush=True)
     json.dump(cache, open(PATH, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     build_study.apply_questions()
     got = sum(1 for v in match.values() if v and by_code.get(v, {}).get("h"))
