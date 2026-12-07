@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261206b">
+<link rel="stylesheet" href="style.css?v=20261207g">
 <link rel="stylesheet" href="duel.css?v=20261207a">
 </head>
 <body>
@@ -53,9 +53,9 @@
         <div class="row"><button class="ghost" id="btn-rv" style="flex:1">로드뷰로 동네 둘러보기</button></div>
         <h3>내 예상 가격</h3>
         <div class="price" id="guess-text">5억</div>
-        <p class="zoom-tip" aria-hidden="true"><span class="off">손잡이를 꾹 누르고 있으면 세밀하게 맞출 수 있어요</span><span class="on">🔍 세밀 조정 중 · 손을 떼면 끝</span></p>
-        <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
+                <input type="range" id="guess-range" min="0" max="1000" value="500" aria-label="예상 가격">
         <div class="ticks" aria-hidden="true"><span class="minor" style="left:28.08%"></span><span class="minor" style="left:35.44%"></span><span class="minor" style="left:45.80%"></span><span class="minor" style="left:49.74%"></span><span class="minor" style="left:53.16%"></span><span class="minor" style="left:56.17%"></span><span class="minor" style="left:86.94%"></span><span class="minor" style="left:94.30%"></span><span data-v="1" style="left:0.00%">1억</span><span data-v="2" style="left:17.72%">2억</span><span data-v="5" style="left:41.14%">5억</span><span data-v="10" style="left:58.86%">10억</span><span data-v="20" style="left:76.58%">20억</span><span data-v="50" style="left:100.00%">50억</span></div>
+        <div class="nudge"><button type="button" class="ghost fine-btn" data-d="-1">− <span class="step">1,000만</span></button><button type="button" class="ghost fine-btn" data-d="1">+ <span class="step">1,000만</span></button></div>
         <div class="row"><input type="number" id="guess-num" min="10000" max="500000" step="1000" value="50000"><span>만원</span></div>
         <div class="row"><button id="btn-submit" style="flex:1">제출</button></div>
       </div>
@@ -424,45 +424,30 @@ function setGuess(p, keepThumb) {
   $('guess-text').textContent = won(p);
   $('guess-num').value = p;
   if (!keepThumb) $('guess-range').value = toSlider(p);
+  if (stepReady) showStep(p);
 }
-// ===== 가격 슬라이더 길게 누르기 = 돋보기 (세밀 조정) =====
-// 손잡이를 0.45초 가만히 누르고 있으면, 그 자리를 기준으로 10배 촘촘하게 움직여요(100만원 단위).
-// 비유: 자를 돋보기로 확대해서 눈금 사이를 재는 것. 손을 떼면 원래 자로 돌아옵니다.
-const ZOOM = 10, HOLD_MS = 450;
-let zoom = null, holdTimer = null, holdX = 0, holdY = 0;
-const rangeEl = $('guess-range'), priceBox = rangeEl.closest('.card');
-function zoomOn() {
-  zoom = { v0: +rangeEl.value, p0: +$('guess-num').value };
-  priceBox.classList.add('zoom');
-  if (navigator.vibrate) navigator.vibrate(15);
-}
-function zoomOff() {
-  clearTimeout(holdTimer); holdTimer = null;
-  if (!zoom) return;
-  zoom = null; priceBox.classList.remove('zoom');
-  setGuess(+$('guess-num').value);   // 손잡이를 실제 가격 자리로
-}
-function armHold(x, y) {
-  clearTimeout(holdTimer); holdX = x; holdY = y;
-  holdTimer = setTimeout(() => { holdTimer = null; if (!zoom) zoomOn(); }, HOLD_MS);
-}
-rangeEl.addEventListener('pointerdown', e => armHold(e.clientX, e.clientY));
-rangeEl.addEventListener('pointermove', e => {
-  if (zoom || !holdTimer) return;
-  // 움직이는 중이면 타이머 다시: 끌다가 멈춰서 누르고 있으면 그때 돋보기
-  if (Math.abs(e.clientX - holdX) > 4 || Math.abs(e.clientY - holdY) > 4) armHold(e.clientX, e.clientY);
+// ===== 가격 맞추기: 큰 바로 대충 + 아래 −/+ 버튼으로 세밀하게 =====
+// 비유: 라디오 주파수. 다이얼(바)로 근처까지 돌리고, 버튼으로 한 칸씩 맞춤.
+// 한 칸 크기는 금액대에 맞춰 자동(3억 미만 100만, 10억 미만 500만, 30억 미만 1000만, 그 위 5000만 = 약 0.3~0.5%).
+const rangeEl = $('guess-range');
+const unitOf = p => p < 30000 ? 100 : p < 100000 ? 500 : p < 300000 ? 1000 : 5000;
+const unitText = u => u >= 10000 ? (u / 10000) + '억' : u.toLocaleString() + '만';
+var stepReady = true;
+function showStep(p) { const t = unitText(unitOf(p)); document.querySelectorAll('.nudge .step').forEach(e => e.textContent = t); }
+// − / + 버튼: 한 칸씩, 누르고 있으면 점점 빠르게 반복
+document.querySelectorAll('.fine-btn').forEach(b => {
+  let timer = null;
+  const stepOnce = () => { const p = +$('guess-num').value, u = unitOf(p); const d = +b.dataset.d; setGuess(d > 0 ? Math.floor(p / u) * u + u : Math.ceil(p / u) * u - u); };
+  const stop = () => { clearTimeout(timer); timer = null; };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); stepOnce();
+    let wait = 380; const rep = () => { stepOnce(); wait = Math.max(50, wait * 0.8); timer = setTimeout(rep, wait); };
+    timer = setTimeout(rep, wait);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
+  b.addEventListener('contextmenu', e => e.preventDefault());
 });
-['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(t => rangeEl.addEventListener(t, zoomOff));
-document.addEventListener('pointerup', zoomOff);
-rangeEl.addEventListener('contextmenu', e => e.preventDefault());   // 휴대폰 길게 누르기 메뉴 막기
-rangeEl.addEventListener('input', e => {
-  const v = +e.target.value;
-  if (zoom) {
-    const p = zoom.p0 * Math.pow(MAX_P / MIN_P, (v - zoom.v0) / 1000 / ZOOM);
-    return setGuess(Math.round(p / 100) * 100, true);
-  }
-  setGuess(toPrice(v));
-});
+rangeEl.addEventListener('input', e => setGuess(toPrice(+e.target.value)));
 $('guess-num').addEventListener('change', e => setGuess(+e.target.value || MIN_P));
 
 $('btn-submit').addEventListener('click', () => {
